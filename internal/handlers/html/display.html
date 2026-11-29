@@ -102,6 +102,12 @@
     object-fit:contain;
   }
 
+  /* 자료 이미지 — 여백 없이 화면 전체 (비율 유지) */
+  .slide-image.slide-image-full {
+    position:absolute; inset:0;
+    width:100%; height:100%;
+  }
+
   /* 기도자 이름 대형 */
   .prayer-name {
     font-size:8vh; font-weight:700;
@@ -682,7 +688,7 @@ function _doRenderItem(item, pageIdx) {
     if (images.length > 0) {
       slide.style.backgroundImage = 'none';
       slide.innerHTML =
-        '<img class="slide-image" src="' + images[Math.min(pageIdx, images.length - 1)] + '">' +
+        '<img class="slide-image' + (info === 'material' ? ' slide-image-full' : '') + '" src="' + images[Math.min(pageIdx, images.length - 1)] + '">' +
         footer;
       return;
     }
