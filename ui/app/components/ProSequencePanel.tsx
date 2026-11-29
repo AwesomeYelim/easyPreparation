@@ -6,6 +6,7 @@ import { sequencePanelOpenState, panelDetachedState, panelNativeState, itemTimer
 import { apiClient, openDisplayWindow, panelApi } from "@/lib/apiClient";
 import { useWS } from "@/components/WebSocketProvider";
 import FeatureGate from "@/components/FeatureGate";
+import MaterialAddButton from "@/components/MaterialAddButton";
 import { useDisplaySession } from "@/lib/useDisplaySession";
 
 
@@ -396,6 +397,7 @@ export default function ProSequencePanel({ standalone = false }: ProSequencePane
         >
           NEXT ▶
         </button>
+        <MaterialAddButton afterIdx={idx} />
         <button
           className={`p-1.5 rounded border transition-colors flex-shrink-0 ${
             viewMode === "grid"

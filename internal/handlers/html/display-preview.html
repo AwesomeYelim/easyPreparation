@@ -193,7 +193,7 @@ function renderItem(item, pageIdx) {
       (lead ? '<div class="hymn-sub">' + esc(lead) + '</div>' : '') + footer;
     return;
   }
-  if (title === '성시교독') {
+  if (title === '성시교독' || info === 'material') {
     if (images.length > 0) {
       slide.style.backgroundImage = 'none';
       slide.innerHTML = '<img class="slide-image" src="' + images[0] + '">' + footer;
@@ -274,7 +274,7 @@ initDisplayConfig().finally(function() {
     subPages = paginate(item.contents, 10);
   } else if ((item.info || '') === 'lyrics_display' && item.pages && item.pages.length > 0) {
     subPages = item.pages;
-  } else if (itemTitle === '성시교독' && item.images && item.images.length > 0) {
+  } else if ((itemTitle === '성시교독' || item.info === 'material') && item.images && item.images.length > 0) {
     subPages = item.images;
   } else if (item.images && item.images.length > 0) {
     subPages = ['__cover__'].concat(item.images);

@@ -12,9 +12,9 @@
 | `websocket.go` | `/ws` WebSocket — 진행상황, display 상태, 스케줄 카운트다운 |
 | `scheduler.go` | 예배 시간 자동 감지 → 카운트다운 → 순서 로드 → OBS 스트리밍 |
 | `mobileRemote.go` | `/mobile` PWA 리모컨 (인라인 HTML, Stitch 디자인) |
-| `obsSourceHandlers.go` | OBS 소스 관리 API (EP_Material 소스명 분기 포함) |
+| `obsSourceHandlers.go` | OBS 소스 관리 API  |
 | `templateHandlers.go` | 예배 템플릿 관리 API |
-| `materialHandlers.go` | 자료(PDF·이미지) 업로드·슬라이드 제어·OBS Browser Source HTML |
+| `materialHandlers.go` | 자료 이미지 업로드·서빙 (`data/materials/`) — 순서 항목 `info: "material"` 로 Display 에 표시 |
 | `logoHandlers.go` | 교회 로고 업로드·서빙·삭제 (`data/logo.*`) — PNG/JPG/SVG 지원 |
 | `download.go` | PDF 다운로드·Desktop 저장·시스템 브라우저 열기 핸들러 (`open-display`, `open-mobile`) |
 
@@ -86,17 +86,15 @@
 
 ## 자료 (materialHandlers.go)
 
-PDF 1개 또는 이미지(PNG/JPG) 여러 장을 올려 별도 화면에 띄운다. 변환 없음 — PDF 는 PDF.js, 이미지는 캔버스에 직접 그린다.
+사진·유인물을 예배 순서 항목으로 끼워 `/display` 에 띄운다. 별도 화면·별도 넘김 상태 없음.
 
 | 엔드포인트 | 메서드 | 설명 |
 |-----------|--------|------|
-| `/api/material/upload` | POST | 자료 업로드 — 필드 `file` (이미지는 여러 개, 최대 50MB) |
-| `/api/material/slides` | GET | 상태 조회 `{count, currentIndex, uploadTs, kind: pdf|image}` |
-| `/api/material/slides` | DELETE | 초기화 |
-| `/api/material/navigate` | POST | 이동 `{action: prev|next|goto, index}` |
-| `/api/material/count` | POST | PDF 페이지 수 보고 (화면이 PDF 로드 후 호출) |
-| `/display/material` | GET | OBS Browser Source HTML (1920×1080, 폴링 1초) |
-| `/display/material-file` | GET | PDF 원본, 이미지 자료면 `?i=N` 번째 이미지 |
+| `/api/material/upload` | POST | 이미지(PNG/JPG) 업로드 — 필드 `file` 여러 개, 최대 50MB. 응답 `{ok, images: [주소]}` |
+| `/display/materials/{업로드ID}/{NNN}.{ext}` | GET | 업로드된 이미지 서빙 |
 
-- OBS 소스명: `EP_Material` (EP_Display 충돌 방지를 위해 별도 분기)
-- 저장 경로: `data/materials/` (`current.pdf` 또는 `img-NNN.ext`). 상태는 메모리 — 재시작하면 초기화
+- 순서 항목 형태: `{title: "자료", obj: 파일명, info: "material", images: [주소], source: "material"}` — `/display/append` 로 추가
+- 화면 4종(display·preview·stage·overlay)은 `info === 'material'` 을 성시교독과 같은 "이미지만, 표지 없음" 분기로 처리한다. 오버레이는 아무것도 그리지 않는다
+- PDF 는 순서 패널(`MaterialAddButton.tsx`)이 올리기 전에 pdf.js(`ui/public/pdfjs`)로 쪽마다 JPG 로 바꾼다 — 서버·Display 는 이미지만 다룬다
+- `프로젝터에 보내기`(`/display/order`)로 순서를 다시 보내도 `source: "material"` 항목은 보존된다(맨 뒤로 붙음). 스케줄러 자동 시작은 보존하지 않는다
+- 저장 경로: `data/materials/{업로드ID}/`. 항목을 지워도 파일은 남는다(자동 정리 없음)

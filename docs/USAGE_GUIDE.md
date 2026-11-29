@@ -252,7 +252,6 @@ easyPreparation 설정 디렉터리(`config/`)에 `obs.json` 생성:
 |--------|-----|-----------|----------|
 | `EP_Display` | `http://localhost:8080/display` | 1920 × 1080 | — |
 | `EP_Overlay` | `http://localhost:8080/display/overlay` | 1920 × 1080 | **투명 배경 허용** |
-| `EP_Material` (선택) | `http://localhost:8080/display/material` | 1920 × 1080 | — |
 
 > 오버레이는 **"페이지가 투명 배경을 허용"** 반드시 체크 → 자막이 카메라 위에 겹쳐 표시됩니다.
 

@@ -97,3 +97,6 @@ ui/package.json.md5
 # 빌드 바이너리
 /desktop
 .claude/bin/output/
+
+# 자료 업로드 이미지 (개인 사진 포함 가능)
+data/materials/

@@ -717,11 +717,11 @@ func DisplayOrderHandler(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
-	// 기존 order에서 lyrics/bible source 항목 보존 (깊은 복사로 보존)
+	// 기존 order에서 lyrics/bible/material source 항목 보존 (깊은 복사로 보존)
 	orderMu.RLock()
 	var preserved []map[string]interface{}
 	for _, item := range currentOrder {
-		if src, ok := item["source"].(string); ok && (src == "lyrics" || src == "bible") {
+		if src, ok := item["source"].(string); ok && (src == "lyrics" || src == "bible" || src == "material") {
 			preserved = append(preserved, item)
 		}
 	}
@@ -1606,8 +1606,8 @@ func buildSections(item map[string]interface{}) map[string]interface{} {
 		return item
 	}
 
-	// 3. 찬송/헌금봉헌/성시교독 → 이미지 페이지 (성시교독은 표지 없음)
-	if title == "찬송" || title == "헌금봉헌" || title == "성시교독" {
+	// 3. 찬송/헌금봉헌/성시교독/자료 → 이미지 페이지 (성시교독·자료는 표지 없음)
+	if title == "찬송" || title == "헌금봉헌" || title == "성시교독" || info == "material" {
 		var images []string
 		switch v := item["images"].(type) {
 		case []string:
@@ -1627,8 +1627,8 @@ func buildSections(item map[string]interface{}) map[string]interface{} {
 				lyricsMap = lm
 			}
 			var sections []map[string]interface{}
-			if title == "성시교독" {
-				// 성시교독: 표지 없이 이미지만
+			if title == "성시교독" || info == "material" {
+				// 성시교독·자료: 표지 없이 이미지만
 				for i := range images {
 					sections = append(sections, map[string]interface{}{
 						"label":     fmt.Sprintf("%d", i+1),

@@ -181,6 +181,13 @@ export const apiClient = {
       body: JSON.stringify({ songs }),
     }),
 
+  // 자료 이미지 업로드 → Display 가 읽을 주소 목록 { ok, images }
+  uploadMaterial: (files: File[]) => {
+    const fd = new FormData();
+    files.forEach((f) => fd.append("file", f));
+    return fetch(`${BASE_URL}/api/material/upload`, { method: "POST", body: fd }).then(toJSON);
+  },
+
   appendToDisplay: (items: any[], source?: string, afterIdx?: number) =>
     fetch(`${BASE_URL}/display/append`, {
       method: "POST",

@@ -96,13 +96,9 @@ func StartServer(dataChan chan types.DataEnvelope, readyCh ...chan struct{}) {
 	mux.Handle("/api/video-bg/delete", middleware.FeatureGate(license.FeatureOBSControl, handlers.VideoBgDeleteHandler))
 	mux.Handle("/display/video-bg/", middleware.CORS(http.HandlerFunc(handlers.VideoBgServeHandler)))
 
-	// 자료(PDF·이미지) OBS 표시 (업로드 = Pro)
+	// 자료(이미지) — 순서 항목으로 Display 에 표시 (업로드 = Pro)
 	mux.Handle("/api/material/upload", middleware.FeatureGate(license.FeatureOBSControl, handlers.MaterialUploadHandler))
-	mux.Handle("/api/material/slides", middleware.CORS(http.HandlerFunc(handlers.MaterialSlidesHandler)))
-	mux.Handle("/api/material/navigate", middleware.CORS(http.HandlerFunc(handlers.MaterialNavigateHandler)))
-	mux.Handle("/api/material/count", middleware.CORS(http.HandlerFunc(handlers.MaterialCountHandler)))
-	mux.Handle("/display/material", middleware.CORS(http.HandlerFunc(handlers.MaterialDisplayHandler)))
-	mux.Handle("/display/material-file", middleware.CORS(http.HandlerFunc(handlers.MaterialFileHandler)))
+	mux.Handle("/display/materials/", middleware.CORS(http.HandlerFunc(handlers.MaterialFileHandler)))
 
 	// 통합 API (프론트 DB 직접 연결 제거)
 	mux.Handle("/api/bible/books", middleware.CORS(http.HandlerFunc(handlers.BibleBooksHandler)))

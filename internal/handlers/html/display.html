@@ -470,7 +470,7 @@ function showSlide(i, skipDir) {
     subPages = item.pages;
   }
   // 성시교독 → 이미지만 (표지 없음)
-  else if (itemTitle === '성시교독' && item.images && item.images.length > 0) {
+  else if ((itemTitle === '성시교독' || item.info === 'material') && item.images && item.images.length > 0) {
     subPages = item.images;
   }
   // 찬송/헌금봉헌: lyricsMap[i]가 3줄 이상이면 2줄씩 분할 (같은 이미지, 누락 없음)
@@ -678,7 +678,7 @@ function _doRenderItem(item, pageIdx) {
   }
 
   // ── 3. 성시교독 (이미지만 — 표지 없이 바로 이미지) ──
-  if (title === '성시교독') {
+  if (title === '성시교독' || info === 'material') {
     if (images.length > 0) {
       slide.style.backgroundImage = 'none';
       slide.innerHTML =

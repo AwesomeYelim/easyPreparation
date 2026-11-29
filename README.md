@@ -422,7 +422,7 @@ easyPreparation/
 │       │   ├── ProInspectorPanel.tsx# 오른쪽 Studio — 미리보기·화면·배경·썸네일·유튜브·스케줄·OBS·스타일
 │       │   ├── inspector/           # Studio 탭들
 │       │   ├── remote/MobileRemote.tsx # 폰 리모컨 화면
-│       │   ├── OBSSourcePanel.tsx   # OBS 초기 설정 · 로고 · PTZ · Display 소스 · 자료
+│       │   ├── OBSSourcePanel.tsx   # OBS 초기 설정 · 로고 · PTZ · Display 소스
 │       │   ├── SetupWizard.tsx      # 첫 실행 교회 정보 입력
 │       │   ├── LicensePanel.tsx     # 라이선스 키 입력 + 상태
 │       │   ├── YouTubePanel.tsx     # YouTube 연동 + 방송 생성
@@ -682,7 +682,7 @@ make dev-desktop     # Desktop 개발 모드 (Next.js :3000 + go run -tags dev .
 | `GET` | `/api/obs/logo/history` · `logo/image` | 최근 로고 |
 | `POST` | `/api/obs/sync-stream-key` | YouTube 스트림 키 → OBS 적용 |
 
-### PTZ · 자료 슬라이드 · 찬양 · 썸네일 · 영상 배경
+### PTZ · 자료 · 찬양 · 썸네일 · 영상 배경
 
 | Method | Path | 설명 |
 |:------:|------|------|
@@ -690,9 +690,7 @@ make dev-desktop     # Desktop 개발 모드 (Next.js :3000 + go run -tags dev .
 | `POST` | `/api/ptz/goto` | 프리셋 이동 `{"preset": 1}` |
 | `GET` | `/api/ptz/ping` · `presets` · `stream` | 연결 확인 · 카메라 프리셋 목록 · MJPEG 스트림 프록시 |
 | `POST` | `/api/ptz/source` | 송출 화면 전환 `{"mode": "camera"\|"slides"}` |
-| `POST` | `/api/material/upload` | 자료(PDF 1개 또는 이미지 여러 장) 올려 슬라이드로 (최대 50MB) |
-| `GET/DELETE` | `/api/material/slides` | 슬라이드 상태 · 초기화 |
-| `POST` | `/api/material/navigate` · `count` | 슬라이드 이동 · 장 수 |
+| `POST` | `/api/material/upload` | 자료 이미지(PNG/JPG 여러 장) 업로드 → Display 순서 항목용 주소 목록 (최대 50MB) |
 | `GET/POST` | `/api/songs` | 직접 등록한 찬양 목록 · 추가 (`/api/songs/:id` GET·PUT·DELETE) |
 | `GET` | `/api/songs/search?q=` | 찬양 검색 |
 | `POST` | `/api/songs/import` | 찬양 가져오기 |

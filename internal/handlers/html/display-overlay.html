@@ -237,7 +237,7 @@ function showSlide(i) {
     subPages = paginate(item.contents, 10);
   } else if ((item.info || '') === 'lyrics_display' && item.pages && item.pages.length > 0) {
     subPages = item.pages;
-  } else if (itemTitle === '성시교독' && item.images && item.images.length > 0) {
+  } else if ((itemTitle === '성시교독' || item.info === 'material') && item.images && item.images.length > 0) {
     subPages = item.images;
   } else if (item.images && item.images.length > 0) {
     subPages = ['__cover__'].concat(expandHymnSubPages(item));
@@ -322,7 +322,7 @@ function renderLyricsItem(item, pageIdx) {
   }
 
   // 1a. 성시교독 — 오버레이 표시 없음 (이미지만 프로젝터에 표시)
-  if (title === '성시교독') {
+  if (title === '성시교독' || info === 'material') {
     slide.innerHTML = '';
     return;
   }

@@ -3,7 +3,6 @@
 import { useState, useEffect, useCallback, useRef } from "react";
 import { apiClient } from "@/lib/apiClient";
 import { OBSSourceItem, OBSDevice, OBSInitialSetupResult, PTZConfig } from "@/types";
-import MaterialPanelInline from "./MaterialPanelInline";
 
 interface OBSSourcePanelProps {
   open: boolean;
@@ -12,14 +11,13 @@ interface OBSSourcePanelProps {
 }
 
 // 소스 목록·카메라 추가·송출 설정 직접 입력은 OBS 에서 한다 — EP 는 예배 순서와 묶인 것만
-type Tab = "setup" | "logo" | "ptz" | "display" | "material";
+type Tab = "setup" | "logo" | "ptz" | "display";
 
 const TABS: { key: Tab; label: string; icon: string }[] = [
   { key: "setup", label: "초기 설정", icon: "tune" },
   { key: "logo", label: "로고", icon: "image" },
   { key: "ptz", label: "PTZ", icon: "cameraswitch" },
   { key: "display", label: "Display", icon: "monitor" },
-  { key: "material", label: "자료", icon: "slideshow" },
 ];
 
 // 로고 크기는 고정 — 세부 조정은 OBS 변형(Transform)에서
@@ -493,10 +491,7 @@ export default function OBSSourcePanel({ open, onClose, inline = false }: OBSSou
   /* ── 공유 body 콘텐츠 ── */
   const bodyContent = (
     <div className="flex-1 overflow-y-auto overflow-x-hidden px-5 py-4">
-      {tab === "material" ? (
-        /* ===== 자료 Tab — OBS 연결 무관, 항상 사용 가능 ===== */
-        <MaterialPanelInline connected={connected} />
-          ) : tab === "ptz" ? (
+      {tab === "ptz" ? (
             /* ===== PTZ 카메라 탭 ===== */
             <div className="space-y-3">
               <p className="text-[#aaa] text-xs leading-relaxed">

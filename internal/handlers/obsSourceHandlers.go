@@ -706,9 +706,6 @@ func OBSSetupDisplayHandler(w http.ResponseWriter, r *http.Request) {
 	}
 
 	inputName := "EP_Display"
-	if strings.Contains(displayURL, "/display/material") {
-		inputName = "EP_Material"
-	}
 	// 기존 소스 제거 (없어도 무시)
 	m.RemoveInput(inputName)
 

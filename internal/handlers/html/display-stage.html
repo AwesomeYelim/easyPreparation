@@ -341,7 +341,7 @@ function buildSubPages(item) {
   if (info === 'lyrics_display' && item.pages && item.pages.length) {
     return item.pages;
   }
-  if (title === '성시교독' && item.images && item.images.length) {
+  if ((title === '성시교독' || info === 'material') && item.images && item.images.length) {
     return item.images.map(function(u) { return '[img]' + u; });
   }
   if (item.images && item.images.length) {
