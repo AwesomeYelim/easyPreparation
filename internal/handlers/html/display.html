@@ -371,6 +371,11 @@ function connect() {
         setTimeout(function() { handleNavigate(msg); }, wait);
       } else handleNavigate(msg);
     }
+    if (msg.type === 'item_hidden' && slides[msg.index]) {
+      slides[msg.index].hidden = msg.hidden;
+      // 지금 떠 있는 항목을 숨기면 다음 순서로 넘어간다
+      if (msg.hidden && msg.index === idx) showSlide(idx + 1, 1);
+    }
     if (msg.type === 'display') renderSingle(msg);
     if (msg.type === 'display_config') {
       applyFont(msg.font);
@@ -440,8 +445,8 @@ let lastReportedIdx = -1;
 function showSlide(i, skipDir) {
   if (!slides.length) return;
   i = Math.max(0, Math.min(i, slides.length - 1));
-  // pdf_only 항목 자동 스킵 (방향 유지)
-  if ((slides[i].info || '') === 'pdf_only') {
+  // pdf_only·숨김 항목 자동 스킵 (방향 유지)
+  if ((slides[i].info || '') === 'pdf_only' || slides[i].hidden) {
     const d = (typeof skipDir === 'number') ? skipDir : 1;
     const next = i + d;
     if (next >= 0 && next < slides.length) showSlide(next, d);

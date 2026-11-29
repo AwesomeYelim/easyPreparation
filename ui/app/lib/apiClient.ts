@@ -161,6 +161,14 @@ export const apiClient = {
       body: JSON.stringify({ index, ptzPreset, hasPtzPreset: true }),
     }).then(toJSON) as Promise<{ ok: boolean }>,
 
+  // 항목 숨김 — 숨긴 항목은 Display 가 건너뛰고 다음 순서를 보여 준다
+  patchDisplayItemHidden: (index: number, hidden: boolean) =>
+    fetch(`${BASE_URL}/display/item-patch`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ index, hidden, hasHidden: true }),
+    }).then(toJSON) as Promise<{ ok: boolean }>,
+
   getDisplayStatus: () =>
     fetch(`${BASE_URL}/display/status`).then((res) => {
       if (!res.ok) throw new Error(`display/status ${res.status}`);

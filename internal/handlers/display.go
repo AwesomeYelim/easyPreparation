@@ -1091,7 +1091,7 @@ func DisplayRemoveHandler(w http.ResponseWriter, r *http.Request) {
 }
 
 // DisplayItemPatchHandler — POST /display/item-patch
-// 개별 항목의 cameraView, ptzPreset 필드만 조용히 업데이트 (WS broadcast 없음)
+// 개별 항목의 ptzPreset(조용히 업데이트)·hidden(WS item_hidden 으로 Display 에 알림) 필드를 고친다
 func DisplayItemPatchHandler(w http.ResponseWriter, r *http.Request) {
 	if r.Method == http.MethodOptions {
 		w.WriteHeader(http.StatusOK)
@@ -1105,6 +1105,8 @@ func DisplayItemPatchHandler(w http.ResponseWriter, r *http.Request) {
 		Index        int  `json:"index"`
 		PtzPreset    int  `json:"ptzPreset"` // 1~9 | 0 (삭제)
 		HasPtzPreset bool `json:"hasPtzPreset"`
+		Hidden       bool `json:"hidden"` // true = Display 에서 건너뜀
+		HasHidden    bool `json:"hasHidden"`
 	}
 	if err := json.NewDecoder(r.Body).Decode(&payload); err != nil {
 		httpx.Error(w, http.StatusBadRequest, "Invalid JSON")
@@ -1125,10 +1127,20 @@ func DisplayItemPatchHandler(w http.ResponseWriter, r *http.Request) {
 			item["ptzPreset"] = float64(payload.PtzPreset)
 		}
 	}
+	if payload.HasHidden {
+		if payload.Hidden {
+			item["hidden"] = true
+		} else {
+			delete(item, "hidden")
+		}
+	}
 	itemKey, _ := item["key"].(string)
 	wt := currentWorshipType
 	orderMu.Unlock()
 
+	if payload.HasHidden {
+		BroadcastMessage("item_hidden", map[string]interface{}{"index": payload.Index, "hidden": payload.Hidden})
+	}
 	go saveDisplayState()
 	// 다음 주에도 유지되도록 현재 예배 타입 config의 같은 key 항목에도 반영
 	if payload.HasPtzPreset {

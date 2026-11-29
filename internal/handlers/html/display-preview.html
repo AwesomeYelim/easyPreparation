@@ -251,15 +251,15 @@ initDisplayConfig().finally(function() {
   if (!slides.length) return;
   var item = slides[idx] || {};
 
-  // pdf_only 항목: 미리보기에서는 "Display 건너뜀" 안내 표시
-  if ((item.info || '') === 'pdf_only') {
+  // pdf_only·숨김 항목: 미리보기에서는 "Display 건너뜀" 안내 표시
+  if ((item.info || '') === 'pdf_only' || item.hidden) {
     document.body.style.background = '#111';
     slide.style.backgroundImage = 'none';
     slide.className = 'visible';
     slide.innerHTML =
       '<div style="position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2.5vh">' +
         '<div style="font-size:3vh;color:rgba(255,255,255,0.45)">' + esc(item.title || '') + '</div>' +
-        '<div style="background:rgba(245,158,11,0.15);border:1px solid rgba(245,158,11,0.45);color:#f59e0b;padding:1vh 2vw;border-radius:0.5vw;font-size:2.2vh;letter-spacing:0.04em;">PDF 전용 — Display 건너뜀</div>' +
+        '<div style="background:rgba(245,158,11,0.15);border:1px solid rgba(245,158,11,0.45);color:#f59e0b;padding:1vh 2vw;border-radius:0.5vw;font-size:2.2vh;letter-spacing:0.04em;">' + (item.hidden ? '숨김' : 'PDF 전용') + ' — Display 건너뜀</div>' +
         (item.obj && item.obj !== '-' ? '<div style="font-size:2vh;color:rgba(255,255,255,0.3)">' + esc(item.obj) + '</div>' : '') +
       '</div>';
     return;

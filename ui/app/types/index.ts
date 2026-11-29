@@ -13,6 +13,7 @@ export type WorshipOrderItem = {
   source?: string;
   versionId?: number;
   ptzPreset?: number; // PTZ 카메라 프리셋 (0=없음, 1~9)
+  hidden?: boolean; // true = Display 에서 건너뜀 (순서 패널 눈 버튼)
 };
 
 export type PTZConfig = {

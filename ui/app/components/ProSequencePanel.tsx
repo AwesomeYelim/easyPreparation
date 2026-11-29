@@ -525,7 +525,7 @@ export default function ProSequencePanel({ standalone = false }: ProSequencePane
             <div key={item.key || i}>
               <div
                 className={`flex items-center gap-1.5 px-3 py-1 cursor-pointer border-l-2 transition-all ${
-                  isPdfOnly
+                  isPdfOnly || item.hidden
                     ? "opacity-45 border-l-transparent hover:bg-pro-hover hover:opacity-60"
                     : isActive
                     ? "bg-pro-accent/10 border-l-pro-accent"
@@ -690,6 +690,25 @@ export default function ProSequencePanel({ standalone = false }: ProSequencePane
                     {isExpanded ? "▲" : "▼"}
                   </button>
                 )}
+
+                {/* 숨김 토글 — 숨긴 항목은 Display 가 건너뛴다 */}
+                <button
+                  className={`bg-transparent border-none cursor-pointer flex-shrink-0 transition-colors w-6 h-6 flex items-center justify-center ${
+                    item.hidden ? "text-[#f59e0b]" : "text-pro-text-dim/25 hover:text-pro-text"
+                  }`}
+                  data-testid="seq-item-hide"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    const hidden = !item.hidden;
+                    setItems((prev) => prev.map((it, j) => (j === i ? { ...it, hidden } : it)));
+                    apiClient.patchDisplayItemHidden(i, hidden).catch(() => {});
+                  }}
+                  title={item.hidden ? "숨김 — 누르면 다시 보임" : "숨기기 — Display 에서 건너뜀"}
+                >
+                  <span className="material-symbols-outlined" style={{ fontSize: "14px" }}>
+                    {item.hidden ? "visibility_off" : "visibility"}
+                  </span>
+                </button>
 
                 {/* Remove button */}
                 <button
