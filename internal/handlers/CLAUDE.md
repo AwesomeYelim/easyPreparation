@@ -12,9 +12,9 @@
 | `websocket.go` | `/ws` WebSocket — 진행상황, display 상태, 스케줄 카운트다운 |
 | `scheduler.go` | 예배 시간 자동 감지 → 카운트다운 → 순서 로드 → OBS 스트리밍 |
 | `mobileRemote.go` | `/mobile` PWA 리모컨 (인라인 HTML, Stitch 디자인) |
-| `obsSourceHandlers.go` | OBS 소스 관리 API (EP_PDF 소스명 분기 포함) |
+| `obsSourceHandlers.go` | OBS 소스 관리 API (EP_Material 소스명 분기 포함) |
 | `templateHandlers.go` | 예배 템플릿 관리 API |
-| `pdfHandlers.go` | 외부 PDF 업로드·Ghostscript 변환·슬라이드 제어·OBS Browser Source HTML |
+| `materialHandlers.go` | 자료(PDF·이미지) 업로드·슬라이드 제어·OBS Browser Source HTML |
 | `logoHandlers.go` | 교회 로고 업로드·서빙·삭제 (`data/logo.*`) — PNG/JPG/SVG 지원 |
 | `download.go` | PDF 다운로드·Desktop 저장·시스템 브라우저 열기 핸들러 (`open-display`, `open-mobile`) |
 
@@ -84,17 +84,19 @@
 - `/mobile/qr.png` — 로컬 IP 자동 감지 QR 코드
 - PWA 설치 지원 (manifest.json, sw.js)
 
-## 외부 PDF (pdfHandlers.go)
+## 자료 (materialHandlers.go)
+
+PDF 1개 또는 이미지(PNG/JPG) 여러 장을 올려 별도 화면에 띄운다. 변환 없음 — PDF 는 PDF.js, 이미지는 캔버스에 직접 그린다.
 
 | 엔드포인트 | 메서드 | 설명 |
 |-----------|--------|------|
-| `/api/pdf/upload` | POST | PDF 업로드 + Ghostscript PNG 변환 (최대 50MB) |
-| `/api/pdf/slides` | GET | 슬라이드 상태 조회 `{count, currentIndex}` |
-| `/api/pdf/slides` | DELETE | 슬라이드 초기화 |
-| `/api/pdf/navigate` | POST | 슬라이드 이동 `{action: prev|next|goto, index}` |
-| `/display/pdf` | GET | OBS Browser Source HTML (1920×1080, 폴링 1초) |
-| `/display/pdf-slides/{NNN}.png` | GET | 슬라이드 이미지 서빙 |
+| `/api/material/upload` | POST | 자료 업로드 — 필드 `file` (이미지는 여러 개, 최대 50MB) |
+| `/api/material/slides` | GET | 상태 조회 `{count, currentIndex, uploadTs, kind: pdf|image}` |
+| `/api/material/slides` | DELETE | 초기화 |
+| `/api/material/navigate` | POST | 이동 `{action: prev|next|goto, index}` |
+| `/api/material/count` | POST | PDF 페이지 수 보고 (화면이 PDF 로드 후 호출) |
+| `/display/material` | GET | OBS Browser Source HTML (1920×1080, 폴링 1초) |
+| `/display/material-file` | GET | PDF 원본, 이미지 자료면 `?i=N` 번째 이미지 |
 
-- **전제 조건**: Ghostscript 설치 필요 (Windows: `gswin64c` / `gswin32c` / `gs`)
-- OBS 소스명: `EP_PDF` (EP_Display 충돌 방지를 위해 별도 분기)
-- 슬라이드 이미지 저장 경로: `data/pdf-slides/`
+- OBS 소스명: `EP_Material` (EP_Display 충돌 방지를 위해 별도 분기)
+- 저장 경로: `data/materials/` (`current.pdf` 또는 `img-NNN.ext`). 상태는 메모리 — 재시작하면 초기화

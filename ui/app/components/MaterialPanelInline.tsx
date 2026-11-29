@@ -5,11 +5,11 @@ import { apiClient } from "@/lib/apiClient";
 
 const BASE_URL = process.env.NEXT_PUBLIC_API_BASE_URL || "";
 
-interface PDFPanelInlineProps {
+interface MaterialPanelInlineProps {
   connected: boolean;
 }
 
-export default function PDFPanelInline({ connected }: PDFPanelInlineProps) {
+export default function MaterialPanelInline({ connected }: MaterialPanelInlineProps) {
   const [uploading, setUploading] = useState(false);
   const [slideCount, setSlideCount] = useState(0);
   const [currentIndex, setCurrentIndex] = useState(0);
@@ -25,7 +25,7 @@ export default function PDFPanelInline({ connected }: PDFPanelInlineProps) {
 
   const fetchStatus = async () => {
     try {
-      const res = await fetch(`${BASE_URL}/api/pdf/slides`).then((r) => r.json());
+      const res = await fetch(`${BASE_URL}/api/material/slides`).then((r) => r.json());
       setSlideCount(res.count ?? 0);
       setCurrentIndex(res.currentIndex ?? 0);
     } catch {}
@@ -41,16 +41,16 @@ export default function PDFPanelInline({ connected }: PDFPanelInlineProps) {
 
   const handleFileUpload = async (files: FileList | null) => {
     if (!files || files.length === 0) return;
-    const file = files[0];
-    if (!file.name.toLowerCase().endsWith(".pdf")) {
-      showToast("PDF 파일만 업로드 가능합니다.");
+    const list = Array.from(files);
+    if (!list.every((f) => /\.(pdf|png|jpe?g)$/i.test(f.name))) {
+      showToast("PDF 또는 이미지(PNG/JPG)만 업로드 가능합니다.");
       return;
     }
     setUploading(true);
     try {
       const fd = new FormData();
-      fd.append("file", file);
-      const res = await fetch(`${BASE_URL}/api/pdf/upload`, { method: "POST", body: fd }).then((r) =>
+      list.forEach((f) => fd.append("file", f));
+      const res = await fetch(`${BASE_URL}/api/material/upload`, { method: "POST", body: fd }).then((r) =>
         r.json()
       );
       if (res.ok) {
@@ -68,7 +68,7 @@ export default function PDFPanelInline({ connected }: PDFPanelInlineProps) {
 
   const navigate = async (action: "prev" | "next") => {
     try {
-      const res = await fetch(`${BASE_URL}/api/pdf/navigate`, {
+      const res = await fetch(`${BASE_URL}/api/material/navigate`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ action }),
@@ -82,9 +82,9 @@ export default function PDFPanelInline({ connected }: PDFPanelInlineProps) {
   const handleAddOBSSource = async () => {
     try {
       // scene 미지정 → 서버가 config.displayScene 사용 (OBSSourcePanel 과 동일 엔드포인트·헬퍼)
-      const res = await apiClient.setupOBSDisplay(undefined, "http://localhost:8080/display/pdf");
+      const res = await apiClient.setupOBSDisplay(undefined, "http://localhost:8080/display/material");
       if (res.ok) {
-        showToast("EP_PDF 소스가 씬에 추가되었습니다.", "info");
+        showToast("자료 화면 소스(EP_Material)가 씬에 추가되었습니다.", "info");
       } else {
         showToast(res.error || "OBS 소스 추가 실패");
       }
@@ -95,7 +95,7 @@ export default function PDFPanelInline({ connected }: PDFPanelInlineProps) {
 
   const handleReset = async () => {
     try {
-      const res = await fetch(`${BASE_URL}/api/pdf/slides`, { method: "DELETE" }).then((r) =>
+      const res = await fetch(`${BASE_URL}/api/material/slides`, { method: "DELETE" }).then((r) =>
         r.json()
       );
       if (res.ok) {
@@ -119,7 +119,7 @@ export default function PDFPanelInline({ connected }: PDFPanelInlineProps) {
     <div className="flex flex-col gap-4">
       {/* 업로드 */}
       <div>
-        <div className="text-[11px] text-[#888] mb-2 font-semibold">PDF 업로드</div>
+        <div className="text-[11px] text-[#888] mb-2 font-semibold">자료 업로드</div>
         <div
           className={`border-2 border-dashed rounded-lg p-5 text-center cursor-pointer transition-all ${
             isDragOver
@@ -136,13 +136,14 @@ export default function PDFPanelInline({ connected }: PDFPanelInlineProps) {
           }}
         >
           <div className="text-[#aaa] text-xs">
-            {uploading ? "업로드 중..." : "클릭하거나 PDF를 드래그하여 업로드"}
+            {uploading ? "업로드 중..." : "클릭하거나 PDF·이미지를 드래그하여 업로드"}
           </div>
-          <div className="text-[#666] text-[10px] mt-1">최대 50 MB · 브라우저 렌더링</div>
+          <div className="text-[#666] text-[10px] mt-1">PDF 1개 또는 이미지 여러 장 · 최대 50 MB</div>
           <input
             ref={fileInputRef}
             type="file"
-            accept=".pdf"
+            accept=".pdf,.png,.jpg,.jpeg"
+            multiple
             className="hidden"
             onChange={(e) => handleFileUpload(e.target.files)}
             disabled={uploading}
@@ -190,7 +191,7 @@ export default function PDFPanelInline({ connected }: PDFPanelInlineProps) {
           disabled={!connected}
           title={connected ? undefined : "OBS 연결 후 사용 가능"}
         >
-          OBS 소스 추가 (EP_PDF)
+          OBS 소스 추가 (자료 화면)
         </button>
         <button
           className={`${btnDanger} ${slideCount === 0 ? "opacity-40 cursor-default" : ""}`}

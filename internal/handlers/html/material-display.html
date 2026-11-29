@@ -2,7 +2,7 @@
 <html lang="ko">
 <head>
 <meta charset="UTF-8">
-<title>PDF Display</title>
+<title>Material Display</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Crect width='40' height='40' rx='10' fill='%23020617'/%3E%3Ctext x='50%25' y='54%25' dominant-baseline='central' text-anchor='middle' fill='white' font-family='Arial' font-weight='900' font-size='20' font-style='italic'%3Eep%3C/text%3E%3C/svg%3E" type="image/svg+xml">
 <style>
   * { margin:0; padding:0; box-sizing:border-box; }
@@ -14,13 +14,19 @@
 </head>
 <body>
 <canvas id="c" width="1920" height="1080"></canvas>
-<div id="msg">PDF 없음</div>
+<div id="msg">자료 없음</div>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
 <script>
 pdfjsLib.GlobalWorkerOptions.workerSrc =
   'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
 
 var pdfDoc = null, loadedTs = 0, curPage = -1, rendering = false;
+var isImage = false; // 이미지 자료 (PDF 대신 이미지 여러 장)
+
+function showCanvas() {
+  document.getElementById('c').style.display = 'block';
+  document.getElementById('msg').style.display = 'none';
+}
 
 function render(idx) {
   if (!pdfDoc || rendering) return;
@@ -40,35 +46,56 @@ function render(idx) {
   }).catch(function() { rendering = false; });
 }
 
-function load(ts, idx) {
+// 이미지 한 장을 캔버스에 비율 유지로 맞춰 그린다
+function renderImage(idx) {
+  var ts = loadedTs;
+  var img = new Image();
+  img.onload = function() {
+    if (ts !== loadedTs || idx !== curPage) return; // 그 사이 다른 장·다른 자료로 바뀜
+    var ctx = document.getElementById('c').getContext('2d');
+    var scale = Math.min(1920 / img.width, 1080 / img.height);
+    var w = img.width * scale, h = img.height * scale;
+    ctx.fillStyle = '#000';
+    ctx.fillRect(0, 0, 1920, 1080);
+    ctx.drawImage(img, (1920 - w) / 2, (1080 - h) / 2, w, h);
+    showCanvas();
+  };
+  img.src = '/display/material-file?i=' + idx + '&ts=' + ts;
+}
+
+function load(ts, idx, kind) {
   loadedTs = ts;
   curPage = idx;
   pdfDoc = null;
-  pdfjsLib.getDocument('/display/pdf-file').promise.then(function(pdf) {
+  isImage = kind === 'image';
+  if (isImage) { renderImage(idx); return; }
+  pdfjsLib.getDocument('/display/material-file').promise.then(function(pdf) {
     pdfDoc = pdf;
-    fetch('/api/pdf/count', {
+    fetch('/api/material/count', {
       method: 'POST',
       headers: {'Content-Type': 'application/json'},
       body: JSON.stringify({count: pdf.numPages})
     }).catch(function() {});
-    document.getElementById('c').style.display = 'block';
-    document.getElementById('msg').style.display = 'none';
+    showCanvas();
     render(idx);
   }).catch(function() {});
 }
 
 function poll() {
-  fetch('/api/pdf/slides')
+  fetch('/api/material/slides')
     .then(function(r) { return r.json(); })
     .then(function(d) {
       if (!d.uploadTs) {
         document.getElementById('c').style.display = 'none';
         document.getElementById('msg').style.display = 'block';
-        pdfDoc = null; loadedTs = 0; curPage = -1;
+        pdfDoc = null; isImage = false; loadedTs = 0; curPage = -1;
         return;
       }
-      if (d.uploadTs !== loadedTs) { load(d.uploadTs, d.currentIndex); return; }
-      if (d.currentIndex !== curPage && pdfDoc) { curPage = d.currentIndex; render(curPage); }
+      if (d.uploadTs !== loadedTs) { load(d.uploadTs, d.currentIndex, d.kind); return; }
+      if (d.currentIndex !== curPage) {
+        if (isImage) { curPage = d.currentIndex; renderImage(curPage); }
+        else if (pdfDoc) { curPage = d.currentIndex; render(curPage); }
+      }
     })
     .catch(function() {})
     .finally(function() { setTimeout(poll, 1000); });
