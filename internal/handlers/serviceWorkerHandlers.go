@@ -16,7 +16,7 @@ func HandleDisplaySW(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Cache-Control", "no-cache, no-store, must-revalidate")
 
 	fmt.Fprint(w, `/* easyPreparation Display Service Worker v1 */
-const CACHE = 'ep-display-v2';
+const CACHE = 'ep-display-v3';
 
 /* 설치 시 Display 페이지 사전 캐시 */
 self.addEventListener('install', function(e) {
@@ -48,6 +48,24 @@ self.addEventListener('fetch', function(e) {
   if (url.indexOf('/api/') !== -1) return;
   if (url.indexOf('/display/video-bg/') !== -1) return;
   if (url.indexOf('/display/status') !== -1) return;
+
+  /* 찬송·교독(/display/tmp/)과 자료(/display/materials/) 이미지는 같은 주소면 내용이 같다
+     → 캐시 우선. 네트워크 우선이면 넘길 때마다 1MB 넘는 PNG 를 다시 받고 다시 저장한다 */
+  if (url.indexOf('/display/tmp/') !== -1 || url.indexOf('/display/materials/') !== -1) {
+    e.respondWith(
+      caches.match(e.request).then(function(cached) {
+        if (cached) return cached;
+        return fetch(e.request).then(function(res) {
+          if (res.ok) {
+            var clone = res.clone();
+            caches.open(CACHE).then(function(c){ c.put(e.request, clone); });
+          }
+          return res;
+        });
+      })
+    );
+    return;
+  }
 
   e.respondWith(
     fetch(e.request).then(function(res) {

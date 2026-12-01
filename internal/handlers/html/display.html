@@ -20,12 +20,12 @@
     user-select:none;
   }
 
-  #slide {
+  .slide-layer {
+    position:absolute; inset:0;
     width:100%; height:100vh;
     display:flex; flex-direction:column;
     justify-content:center; align-items:center;
     padding:7.4vh 6.25vw;
-    position:relative;
     z-index:1;
     background-size:cover;
     background-position:center;
@@ -33,7 +33,7 @@
     opacity:0;
     transition:opacity 0.12s ease;
   }
-  #slide.visible { opacity:1; }
+  .slide-layer.visible { opacity:1; }
 
   /* 좌상단 인도자 */
   .label {
@@ -217,7 +217,7 @@
   style="position:fixed;top:0;left:0;width:100%;height:100%;object-fit:cover;z-index:0;display:none">
   <source id="bg-video-src" src="" type="video/mp4">
 </video>
-<div id="slide"></div>
+<div id="slide" class="slide-layer"></div>
 <div id="countdown-overlay">
   <div id="countdown-label"></div>
   <div id="countdown-time"></div>
@@ -232,7 +232,6 @@ if ('serviceWorker' in navigator) {
     .catch(function(e){ console.warn('[SW] 등록 실패:', e); });
 }
 
-const slide = document.getElementById('slide');
 let ws, reconnectTimer;
 let reconnectDelay = 2000;
 const MAX_RECONNECT_DELAY = 30000;
@@ -555,45 +554,100 @@ document.addEventListener('keydown', (e) => {
 });
 
 /* ───── 렌더링 (title 기반 분기) ───── */
+// 더블 버퍼: 다음 슬라이드를 숨은 레이어에 그리고, 이미지(악보·교독문·배경 사진)를
+// 다 받아 decode 한 뒤에 한 번에 바꾼다. 덜 그려진 화면이 OBS 에 잡히는 깜빡임과
+// 배경 없이 글자만 떴다가 사진이 툭 튀는 현상을 대기 없이 막는다.
+var renderSeq = 0;
 function renderItem(item, pageIdx) {
-  // OBS 깜빡임 방지: opacity=0 → DOM 교체 → reportPosition → fade-in
-  var slideEl = document.getElementById('slide');
-  slideEl.classList.remove('visible');
-  setTimeout(function() {
-    _doRenderItem(item, pageIdx);
+  var seq = ++renderSeq;
+  var next = document.createElement('div');
+  next.className = 'slide-layer';
+  _doRenderItem(item, pageIdx, next);
+  waitImagesReady(next, 1500).then(function() {
+    if (seq !== renderSeq) return; // 연타 — 더 최근 렌더가 있으면 버림
+    swapLayer(next);
     reportPosition();
-    var fadeIn = function() {
-      requestAnimationFrame(function() {
-        requestAnimationFrame(function() {
-          slideEl.classList.add('visible');
-        });
-      });
-    };
-    // 슬라이드 이미지(교독문·찬송 악보)와 CSS 배경 사진이 로드되기 전에 보이면 배경 없이 글자만 떴다가 사진이 툭 튄다
-    // → 전부 로드된 뒤 fade-in (최대 1.5초)
-    var waits = [];
-    var img = slideEl.querySelector('img.slide-image');
-    if (img && !img.complete) waits.push(img);
-    var bgUrl = /url\(["']?([^"')]+)["']?\)/.exec(slideEl.style.backgroundImage || '');
-    if (bgUrl) {
-      var bgImg = new Image();
-      bgImg.src = bgUrl[1];
-      if (!bgImg.complete) waits.push(bgImg);
-    }
-    if (waits.length) {
-      var shown = false;
-      var go = function() { if (!shown) { shown = true; fadeIn(); } };
-      var left = waits.length;
-      var one = function() { if (--left <= 0) go(); };
-      waits.forEach(function(el) { el.onload = one; el.onerror = one; });
-      setTimeout(go, 1500);
-    } else {
-      fadeIn();
-    }
-  }, 120);
+    saveDisplayState();
+    prefetchAround();
+  });
 }
 
-function _doRenderItem(item, pageIdx) {
+function layerImageSrc(el) {
+  var img = el.querySelector('img.slide-image');
+  return img ? img.getAttribute('src') : '';
+}
+
+function swapLayer(next) {
+  var cur = document.getElementById('slide');
+  // 같은 악보 이미지 안에서 쪽만 바뀌면(찬송 2줄씩 넘김) 페이드 없이 바로 교체
+  var instant = cur.classList.contains('visible') &&
+    layerImageSrc(cur) !== '' && layerImageSrc(cur) === layerImageSrc(next) &&
+    cur.style.backgroundImage === next.style.backgroundImage;
+  cur.removeAttribute('id');
+  cur.parentNode.insertBefore(next, cur.nextSibling);
+  next.id = 'slide';
+  var stale = document.querySelectorAll('.slide-layer:not(#slide)');
+  if (instant) {
+    next.style.transition = 'none';
+    next.classList.add('visible');
+    stale.forEach(function(el) { el.remove(); });
+    requestAnimationFrame(function() { next.style.transition = ''; });
+    return;
+  }
+  requestAnimationFrame(function() {
+    requestAnimationFrame(function() {
+      next.classList.add('visible');
+      stale.forEach(function(el) { el.classList.remove('visible'); });
+    });
+  });
+  setTimeout(function() { stale.forEach(function(el) { el.remove(); }); }, 400);
+}
+
+// 레이어 안 이미지와 CSS 배경 사진을 받아 decode 할 때까지 기다린다 (최대 ms)
+function waitImagesReady(el, ms) {
+  var urls = [];
+  el.querySelectorAll('img').forEach(function(img) { urls.push(img.getAttribute('src')); });
+  var bgRe = /url\(["']?([^"')]+)["']?\)/g, m;
+  while ((m = bgRe.exec(el.style.backgroundImage || ''))) urls.push(m[1]);
+  if (!urls.length) return Promise.resolve();
+  var all = Promise.all(urls.map(function(u) {
+    return decodeImage(u).catch(function() {});
+  }));
+  return Promise.race([all, new Promise(function(r) { setTimeout(r, ms); })]);
+}
+
+var decodedImages = {}; // url → Image (현재·다음 항목 것만 유지)
+function decodeImage(url) {
+  var im = decodedImages[url];
+  if (!im) {
+    im = new Image();
+    im.src = url;
+    decodedImages[url] = im;
+  }
+  return im.decode();
+}
+
+// 현재 항목과 다음 항목의 이미지를 미리 받아 decode 해 둔다
+function prefetchAround() {
+  var keep = {};
+  var add = function(it) {
+    if (!it) return;
+    (it.images || []).forEach(function(u) { keep[u] = true; });
+    if (it.bgImage) keep[it.bgImage] = true;
+  };
+  add(slides[idx]);
+  for (var i = idx + 1; i < slides.length; i++) {
+    if (slides[i].hidden || (slides[i].info || '') === 'pdf_only') continue;
+    add(slides[i]);
+    break;
+  }
+  if (idx > 0) add(slides[idx - 1]);
+  if (!globalImageBgDisabled) keep['/display/bg'] = true;
+  Object.keys(decodedImages).forEach(function(u) { if (!keep[u]) delete decodedImages[u]; });
+  Object.keys(keep).forEach(function(u) { decodeImage(u).catch(function() {}); });
+}
+
+function _doRenderItem(item, pageIdx, slide) {
   console.log('[Display] renderItem idx=' + idx + ' pageIdx=' + pageIdx + ' info=' + (item.info||''));
   const info     = item.info     || '';
   const title    = item.title    || '';
@@ -774,7 +828,6 @@ function _doRenderItem(item, pageIdx) {
     (mainText ? '<div class="obj">' + esc(mainText) + '</div>' : '') +
     (lead && !mainText ? '<div class="prayer-name">' + esc(lead) + '</div>' : '') +
     footer;
-  saveDisplayState();
 }
 
 /* 단독 push 호환 */
