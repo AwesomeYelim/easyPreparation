@@ -88,7 +88,8 @@ func OBSConnectHandler(w http.ResponseWriter, r *http.Request) {
 }
 
 // OBSAutoConfigureHandler — POST /api/obs/auto-configure
-// OBS WebSocket 서버 설정 파일을 자동으로 활성화하고 OBS를 재시작합니다.
+// OBS 를 정상 종료 → WebSocket 서버 설정 활성화 → OBS 다시 실행.
+// OBS 가 닫히지 않으면(방송·녹화 중) 아무것도 바꾸지 않고 에러를 돌려준다.
 func OBSAutoConfigureHandler(w http.ResponseWriter, r *http.Request) {
 	if r.Method == http.MethodOptions {
 		w.WriteHeader(http.StatusOK)
@@ -105,6 +106,14 @@ func OBSAutoConfigureHandler(w http.ResponseWriter, r *http.Request) {
 	}
 	_ = json.NewDecoder(r.Body).Decode(&body)
 
+	if err := obs.StopOBS(); err != nil {
+		json.NewEncoder(w).Encode(map[string]interface{}{
+			"ok":    false,
+			"error": err.Error(),
+		})
+		return
+	}
+
 	if err := obs.AutoConfigureWebSocket(body.Password); err != nil {
 		json.NewEncoder(w).Encode(map[string]interface{}{
 			"ok":    false,
@@ -113,13 +122,12 @@ func OBSAutoConfigureHandler(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	restartErr := obs.RestartOBS()
-	if restartErr != nil {
-		// OBS 실행 파일 못 찾아도 config 저장은 성공 — 수동 재시작 안내
+	if err := obs.StartOBS(); err != nil {
+		// OBS 실행 파일 못 찾아도 config 저장은 성공 — 수동 시작 안내
 		json.NewEncoder(w).Encode(map[string]interface{}{
 			"ok":            true,
 			"manualRestart": true,
-			"message":       "설정이 저장됐습니다. OBS를 수동으로 재시작해주세요.",
+			"message":       "설정이 저장됐습니다. OBS를 수동으로 시작해주세요.",
 		})
 		return
 	}

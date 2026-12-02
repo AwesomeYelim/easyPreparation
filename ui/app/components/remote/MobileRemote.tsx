@@ -39,6 +39,13 @@ function Icon({ name, fill = false, size = 22, className = "", style }: { name: 
   );
 }
 
+// Display 는 Next.js(:3000)를 거치면 WebSocket 프록시가 안 돼 빈 화면이 된다
+// → 개발 환경에서는 같은 호스트의 Go 서버(:8080)로 직접 연결 (InspectorPreviewTab 과 같은 이유)
+const DISPLAY_ORIGIN =
+  typeof window !== "undefined" && window.location.port === "3000"
+    ? `${window.location.protocol}//${window.location.hostname}:8080`
+    : "";
+
 /** 1920×1080 Display 를 폭에 맞춰 축소해 보여 준다 */
 function DisplayPreview({ offline }: { offline: boolean }) {
   const outerRef = useRef<HTMLDivElement>(null);
@@ -55,7 +62,7 @@ function DisplayPreview({ offline }: { offline: boolean }) {
   return (
     <div ref={outerRef} className="relative w-full overflow-hidden bg-black rounded-xl" style={{ height: Math.round(1080 * scale) }}>
       <div style={{ position: "absolute", top: 0, left: 0, width: 1920, height: 1080, transform: `scale(${scale})`, transformOrigin: "top left", pointerEvents: "none" }}>
-        <iframe src="/display" title="Display 미리보기" style={{ width: 1920, height: 1080, border: "none", display: "block" }} />
+        <iframe src={`${DISPLAY_ORIGIN}/display`} title="Display 미리보기" style={{ width: 1920, height: 1080, border: "none", display: "block" }} />
       </div>
       {offline && (
         <div className="absolute inset-0 flex items-center justify-center bg-black/60">
@@ -248,7 +255,6 @@ export default function MobileRemote() {
       {/* 상단 바 */}
       <header className="flex items-center justify-between px-4 h-14 flex-shrink-0" style={{ background: C.surface }}>
         <button className="flex items-center gap-2" onClick={scrollToActive} aria-label="현재 항목으로">
-          <Icon name="menu" style={{ color: C.primary }} />
           <span className="text-[17px] font-black tracking-tight" style={{ color: C.primary }}>easyPreparation</span>
         </button>
         <span className="flex items-center gap-1.5 text-[11px] font-semibold" style={{ color: isOpen ? "#1a7f37" : C.error }} data-testid="m-ws">
@@ -261,9 +267,9 @@ export default function MobileRemote() {
       {tab === "sequence" && (
         <div className="flex-shrink-0 px-4 pb-2" style={{ background: C.surface }} data-testid="m-top">
           <div className="flex gap-2 items-stretch">
-            <div className="flex-1 min-w-0"><DisplayPreview offline={!isOpen} /></div>
+            <div className="flex-1 min-w-0" style={{ maxWidth: "calc(30dvh * 16 / 9)" }}><DisplayPreview offline={!isOpen} /></div>
             <div className="flex flex-col gap-1.5 w-[96px] flex-shrink-0">
-              <QuickBtn icon="monitor" fill label="Stage" onClick={() => window.open("/display", "_blank")} />
+              <QuickBtn icon="monitor" fill label="Stage" onClick={() => window.open(`${DISPLAY_ORIGIN}/display`, "_blank")} />
               <QuickBtn
                 icon={timerOn ? "pause_circle" : "play_circle"}
                 label={timerOn ? "Timer ON" : "Timer"}

@@ -2,6 +2,7 @@
 
 import { useState, useEffect, useCallback, useRef } from "react";
 import { apiClient } from "@/lib/apiClient";
+import ConfirmModal from "@/components/ConfirmModal";
 import { OBSSourceItem, OBSDevice, OBSInitialSetupResult, PTZConfig } from "@/types";
 
 interface OBSSourcePanelProps {
@@ -78,6 +79,7 @@ export default function OBSSourcePanel({ open, onClose, inline = false }: OBSSou
   const [obsPassword, setObsPassword] = useState("");
   const [connectLoading, setConnectLoading] = useState(false);
   const [autoConfigLoading, setAutoConfigLoading] = useState(false);
+  const [autoConfigConfirm, setAutoConfigConfirm] = useState(false);
 
   const [busy, setBusy] = useState(false);
   const [setupLoading, setSetupLoading] = useState(false);
@@ -705,7 +707,7 @@ export default function OBSSourcePanel({ open, onClose, inline = false }: OBSSou
                   </button>
                   {!connected && (
                     <button
-                      onClick={handleAutoConfig}
+                      onClick={() => setAutoConfigConfirm(true)}
                       disabled={autoConfigLoading}
                       className={`px-4 py-2 rounded-md text-white text-xs font-semibold border-none cursor-pointer bg-[#6a3d9a] hover:bg-[#7b4fa8] ${autoConfigLoading ? "opacity-60 cursor-default" : ""}`}
                       title="OBS WebSocket 서버를 자동으로 활성화하고 재시작합니다"
@@ -713,6 +715,17 @@ export default function OBSSourcePanel({ open, onClose, inline = false }: OBSSou
                       {autoConfigLoading ? "설정 중..." : "자동 설정"}
                     </button>
                   )}
+                  <ConfirmModal
+                    open={autoConfigConfirm}
+                    message="OBS 를 닫았다가 다시 켭니다. 방송·녹화 중이면 먼저 멈춰 주세요. 계속할까요?"
+                    confirmLabel="재시작"
+                    danger
+                    onConfirm={() => {
+                      setAutoConfigConfirm(false);
+                      handleAutoConfig();
+                    }}
+                    onCancel={() => setAutoConfigConfirm(false)}
+                  />
                 </div>
               </div>
 
@@ -1060,13 +1073,13 @@ export default function OBSSourcePanel({ open, onClose, inline = false }: OBSSou
   // ── 인라인 모드 ──
   if (inline) {
     return (
-      <div className="flex flex-col h-full bg-transparent overflow-x-hidden">
+      <div className="relative flex flex-col h-full bg-transparent overflow-x-hidden">
         {innerContent}
         {bodyContent}
         {/* toast (relative container 내부) */}
         {toastMsg && (
           <div
-            className={`absolute bottom-4 left-1/2 -translate-x-1/2 px-6 py-2.5 rounded-lg text-white text-xs shadow-lg ${
+            className={`absolute bottom-4 left-4 right-4 px-4 py-2.5 rounded-lg text-white text-xs text-center break-words shadow-lg ${
               toastMsg.type === "error" ? "bg-[#dc3545]" : "bg-[#204d87]"
             }`}
           >

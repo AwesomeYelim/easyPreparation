@@ -1147,6 +1147,14 @@ func (m *Manager) RemoveInput(name string) error {
 		return fmt.Errorf("소스 제거 실패: %w", err)
 	}
 	log.Printf("[obs] 소스 제거: %s", name)
+	// OBS 는 제거를 늦게 끝낸다 — 바로 같은 이름으로 다시 만들면 "이미 있는 이름" 에러가 난다.
+	// 이름이 실제로 사라질 때까지 기다린다 (최대 2초).
+	for i := 0; i < 20; i++ {
+		if _, err := client.Inputs.GetInputSettings(inputs.NewGetInputSettingsParams().WithInputName(name)); err != nil {
+			break
+		}
+		time.Sleep(100 * time.Millisecond)
+	}
 	return nil
 }
 

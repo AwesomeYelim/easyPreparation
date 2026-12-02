@@ -163,6 +163,12 @@ body {
   transition: background-color 0.3s ease, color 0.3s ease;
 }
 
+/* 드롭다운 목록: select 가 반투명 배경(bg-white/10)이면 목록이 흰 바탕 + 흰 글자로 떠서 안 보인다 */
+select option {
+  background-color: var(--surface-elevated);
+  color: var(--text-primary);
+}
+
 * {
   box-sizing: border-box;
   padding: 0;
