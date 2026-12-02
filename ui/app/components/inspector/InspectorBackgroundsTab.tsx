@@ -74,7 +74,8 @@ export default function InspectorBackgroundsTab({ baseUrl }: Props) {
       return;
     }
     try {
-      await apiClient.uploadTemplate(file, category);
+      const res = await apiClient.uploadTemplate(file, category);
+      if (!res?.ok) showToast("서버가 요청을 거절했습니다");
       fetchFiles();
     } catch {
       showToast("업로드 실패");
@@ -83,7 +84,8 @@ export default function InspectorBackgroundsTab({ baseUrl }: Props) {
 
   const handleDeleteLyrics = async (name: string) => {
     try {
-      await apiClient.deleteTemplate("lyrics", name);
+      const res = await apiClient.deleteTemplate("lyrics", name);
+      if (!res?.ok) showToast("서버가 요청을 거절했습니다");
       fetchFiles();
     } catch {
       showToast("삭제 실패");

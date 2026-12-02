@@ -58,7 +58,7 @@ func TemplateListHandler(w http.ResponseWriter, r *http.Request) {
 	var files []FileInfo
 
 	switch category {
-	case "display":
+	case "display", "lyrics":
 		entries, err := os.ReadDir(dir)
 		if err != nil {
 			w.Header().Set("Content-Type", "application/json")
@@ -76,12 +76,12 @@ func TemplateListHandler(w http.ResponseWriter, r *http.Request) {
 			}
 			files = append(files, FileInfo{
 				Name: e.Name(),
-				URL:  "/api/templates/display/" + e.Name(),
+				URL:  "/api/templates/" + category + "/" + e.Name(),
 				Size: size,
 			})
 		}
 
-	case "display-default", "lyrics":
+	case "display-default":
 		execPath := path.ExecutePath("easyPreparation")
 		bgPath := filepath.Join(execPath, "data", "default_bg.png")
 		if info, err := os.Stat(bgPath); err == nil {
@@ -148,11 +148,22 @@ func TemplateUploadHandler(w http.ResponseWriter, r *http.Request) {
 		} else {
 			saveName = filepath.Base(name) + ext
 		}
-	case "display-default", "lyrics":
+	case "display-default":
 		saveName = "default_bg.png"
 		ext = ".png"
 		// 기본 배경은 data/default_bg.png에 저장
 		dir = filepath.Join(path.ExecutePath("easyPreparation"), "data")
+	case "lyrics":
+		// 가사 PDF 는 data/templates/lyrics/ 의 첫 이미지를 배경으로 쓴다 → 한 장만 남긴다.
+		// (예전에는 Display 기본 배경 data/default_bg.png 를 덮어써서 프로젝터 배경이 바뀌었다)
+		saveName = "lyrics_bg" + ext
+		if entries, err := os.ReadDir(dir); err == nil {
+			for _, e := range entries {
+				if !e.IsDir() && isImageExt(filepath.Ext(e.Name())) {
+					_ = os.Remove(filepath.Join(dir, e.Name()))
+				}
+			}
+		}
 	}
 
 	// 경로 순회 방지
@@ -217,8 +228,8 @@ func TemplateDeleteHandler(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	// display-default/lyrics 고정 파일은 삭제 불가
-	if category == "display-default" || category == "lyrics" {
+	// display-default 고정 파일은 삭제 불가
+	if category == "display-default" {
 		httpx.Error(w, http.StatusForbidden, "고정 파일은 삭제할 수 없습니다 (교체만 가능)")
 		return
 	}

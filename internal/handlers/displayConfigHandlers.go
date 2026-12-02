@@ -115,7 +115,9 @@ func HandleDisplayConfigSet(w http.ResponseWriter, r *http.Request) {
 		httpx.Error(w, http.StatusMethodNotAllowed, "Method Not Allowed")
 		return
 	}
-	var cfg DisplayConfig
+	// 저장된 값 위에 요청에 들어 있는 필드만 덮어쓴다.
+	// 탭마다 자기 필드만 보내므로, 통째로 바꾸면 다른 탭이 저장한 값(배경 없음·영상 배경)이 기본값으로 되돌아간다.
+	cfg := loadDisplayConfig()
 	if err := json.NewDecoder(r.Body).Decode(&cfg); err != nil {
 		httpx.Error(w, http.StatusBadRequest, "JSON 파싱 실패")
 		return

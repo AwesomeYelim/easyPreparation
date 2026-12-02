@@ -29,7 +29,6 @@ export default function InspectorConfigTab({ showToast }: Props) {
     overlayTextColor: "#ffffff",
     overlayPosition: "flex-end",
     overlayFontScale: 1.0,
-    globalVideoBg: "",
     logoPosition: "bottom-right",
     logoSizePercent: 18,
   });
@@ -52,7 +51,6 @@ export default function InspectorConfigTab({ showToast }: Props) {
           overlayTextColor: c.overlayTextColor || "#ffffff",
           overlayPosition: c.overlayPosition || "flex-end",
           overlayFontScale: c.overlayFontScale ?? 1.0,
-          globalVideoBg: c.globalVideoBg || "",
           logoPosition: c.logoPosition || "bottom-right",
           logoSizePercent: c.logoSizePercent ?? 18,
         });
@@ -74,8 +72,12 @@ export default function InspectorConfigTab({ showToast }: Props) {
     const timer = setTimeout(() => {
       apiClient
         .saveDisplayConfig(config)
-        .then(() => setSavedAt(Date.now()))
-        .catch(() => {});
+        .then((res) => {
+          // 서버가 거절하면 {error} 가 온다 — 저장됐다고 표시하지 않는다
+          if ((res as { error?: string })?.error) showToast("설정을 저장하지 못했습니다");
+          else setSavedAt(Date.now());
+        })
+        .catch(() => showToast("설정을 저장하지 못했습니다"));
     }, 600);
     return () => clearTimeout(timer);
   }, [config]);
