@@ -274,7 +274,7 @@ async function restoreStateFromServer() {
     if (!res.ok) return;
     var state = await res.json();
     if (state.items && state.items.length > 0) {
-      loadOrder(state.items, state.idx);
+      loadOrder(state.items, state.idx, state.subPageIdx);
     }
   } catch(e) { console.warn('[Display] 상태 복원 실패:', e); }
 }
@@ -426,17 +426,24 @@ function handleNavigate(msg) {
 }
 
 /* ───── 순서 로드 ───── */
-function loadOrder(items, startIdx) {
+function loadOrder(items, startIdx, startSub) {
   var prevLen = slides.length;
   slides = items || [];
   var start = (typeof startIdx === 'number') ? startIdx : 0;
+  var sub = (typeof startSub === 'number') ? startSub : 0;
   // append: 이전에 슬라이드가 있고 startIdx가 현재 idx와 같으면 이동하지 않음
   if (prevLen > 0 && start === idx && slides.length > prevLen) {
     return;
   }
   idx = 0;
-  lastReportedIdx = -1;
+  // 재접속 복원(sub > 0): showSlide 가 쪽 0 을 먼저 보고하면 서버 위치가 첫 쪽으로 덮인다
+  // → 그 중간 보고를 막고, 쪽까지 맞춘 뒤 한 번만 보고한다
+  lastReportedIdx = (sub > 0) ? start : -1;
   showSlide(start);
+  if (sub > 0 && idx === start && sub < subPages.length) {
+    subPageIdx = sub;
+    renderItem(slides[idx], subPageIdx);
+  }
 }
 
 /* ───── 슬라이드 표시 ───── */

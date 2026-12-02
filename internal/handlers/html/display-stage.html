@@ -253,6 +253,24 @@ function sv(item, key) {
   return (v != null) ? String(v) : '';
 }
 
+/* 접속·재접속 시 서버의 현재 순서와 위치를 받아 온다 (예배 중에 열어도 바로 보이게) */
+function restoreStateFromServer() {
+  fetch('/display/status').then(function(res) {
+    return res.ok ? res.json() : null;
+  }).then(function(state) {
+    if (!state || !state.items || !state.items.length) return;
+    slides = state.items;
+    showSlide(state.idx || 0, state.subPageIdx || 0);
+    document.getElementById('waiting').classList.add('hidden');
+  }).catch(function() {});
+}
+
+/* 숨김·pdf_only 항목을 건너뛴 위치. 범위를 벗어나면 -1 */
+function skipHidden(i, dir) {
+  while (i >= 0 && i < slides.length && (slides[i].hidden || sv(slides[i], 'info') === 'pdf_only')) i += dir;
+  return (i >= 0 && i < slides.length) ? i : -1;
+}
+
 /* ── WS 연결 ── */
 function connect() {
   var proto = location.protocol === 'https:' ? 'wss' : 'ws';
@@ -260,6 +278,7 @@ function connect() {
 
   ws.onopen = function() {
     document.getElementById('conn-dot').classList.add('on');
+    restoreStateFromServer();
   };
   ws.onclose = function() {
     document.getElementById('conn-dot').classList.remove('on');
@@ -295,7 +314,15 @@ function connect() {
     if (msg.type === 'position') {
       if (typeof msg.idx === 'number' && msg.idx !== idx) {
         showSlide(msg.idx, msg.subPageIdx || 0);
+      } else if (typeof msg.subPageIdx === 'number' && msg.subPageIdx !== subPageIdx) {
+        subPageIdx = msg.subPageIdx;
+        renderCurrentContent();
       }
+    }
+
+    if (msg.type === 'item_hidden' && slides[msg.index]) {
+      slides[msg.index].hidden = msg.hidden;
+      renderNext();
     }
   };
 }
@@ -315,14 +342,15 @@ function showSlide(i, sub) {
 }
 
 function advancePage(dir) {
-  if (subPages.length > 1) {
-    subPageIdx = Math.max(0, Math.min(subPageIdx + dir, subPages.length - 1));
-  } else {
-    var ni = idx + dir;
-    if (ni >= 0 && ni < slides.length) showSlide(ni, 0);
+  var nextSub = subPageIdx + dir;
+  if (subPages.length > 1 && nextSub >= 0 && nextSub < subPages.length) {
+    subPageIdx = nextSub;
+    renderCurrentContent();
     return;
   }
-  renderCurrentContent();
+  // 쪽의 끝이면 다음(이전) 항목으로 — 숨긴 항목은 건너뛴다 (프로젝터 화면과 같은 규칙)
+  var ni = skipHidden(idx + dir, dir);
+  if (ni >= 0) showSlide(ni, 0);
 }
 
 /* ── 서브 페이지 빌드 ── */
@@ -410,7 +438,8 @@ function renderCurrentContent() {
 
 /* ── 다음 항목 렌더 ── */
 function renderNext() {
-  var nextItem = slides[idx + 1] || null;
+  var nextIdx = skipHidden(idx + 1, 1);
+  var nextItem = (nextIdx >= 0) ? slides[nextIdx] : null;
   var card = document.getElementById('next-card');
   var typeEl = document.getElementById('next-type');
   var titleEl = document.getElementById('next-title');
