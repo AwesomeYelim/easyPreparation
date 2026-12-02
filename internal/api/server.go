@@ -221,6 +221,7 @@ func StartServer(dataChan chan types.DataEnvelope, readyCh ...chan struct{}) {
 		})
 	})))
 	mux.Handle("/api/bug-report", middleware.CORS(http.HandlerFunc(handlers.BugReportHandler)))
+	mux.Handle("/api/bug-report/intake", http.HandlerFunc(handlers.BugReportIntakeHandler)) // 접수 서버용 (EP_REPORT_* 환경 변수가 있을 때만 동작)
 	mux.Handle("/api/update/check", middleware.CORS(http.HandlerFunc(handlers.UpdateCheckHandler)))
 	mux.Handle("/api/update/status", middleware.CORS(http.HandlerFunc(handlers.UpdateStatusHandler)))
 	mux.Handle("/api/update/download", middleware.CORS(http.HandlerFunc(handlers.UpdateDownloadHandler)))

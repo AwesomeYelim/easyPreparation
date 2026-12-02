@@ -9,8 +9,6 @@ compatibility_flags = ["nodejs_compat"]
 [vars]
 # Non-secret 환경 변수 (필요 시 추가)
 # APP_ENV = "production"
-# 문제 신고(POST /api/bug-report)를 이슈로 쌓을 저장소. 토큰은 secret 으로: wrangler secret put GITHUB_TOKEN
-BUG_REPORT_REPO = "AwesomeYelim/easyPreparation-reports"
 
 [[kv_namespaces]]
 binding = "LICENSE_KV"
