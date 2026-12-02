@@ -544,6 +544,27 @@ func loadChurchInfo() ChurchInfo {
 	return ChurchInfo{ChurchName: "교회", ChurchNameEn: "CHURCH"}
 }
 
+// syncChurchInfoName — 설정에서 교회 이름을 바꾸면 data/church_info.json 의 이름도 같이 바꾼다.
+// 이 파일이 있으면 주보가 DB 보다 이 파일을 먼저 읽어서, 맞추지 않으면 주보에 옛 이름이 계속 나온다.
+// 파일이 없으면 아무것도 하지 않는다(DB 값을 그대로 쓴다). 목사·홈페이지 등 나머지 항목은 건드리지 않는다.
+func syncChurchInfoName(name, englishName string) {
+	data, err := safefile.ReadJSONWithRecovery(churchInfoPath())
+	if err != nil {
+		return
+	}
+	var ci ChurchInfo
+	if json.Unmarshal(data, &ci) != nil {
+		return
+	}
+	if ci.ChurchName == name && ci.ChurchNameEn == englishName {
+		return
+	}
+	ci.ChurchName, ci.ChurchNameEn = name, englishName
+	if err := saveChurchInfo(ci); err != nil {
+		log.Printf("[church-info] failed to sync church name: %v", err)
+	}
+}
+
 // loadFixedAnnouncements — data/fixed_announcements.json 에서 고정 소식 로드
 func loadFixedAnnouncements() []BulletinAnn {
 	p := filepath.Join(path.ExecutePath("easyPreparation"), "data", "fixed_announcements.json")

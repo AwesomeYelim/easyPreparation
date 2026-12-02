@@ -108,6 +108,9 @@ func upsertUserHandler(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
+	// 주보 시안은 data/church_info.json 을 먼저 읽는다 — 거기 이름도 같이 맞춘다
+	syncChurchInfoName(body.Name, body.EnglishName)
+
 	w.Header().Set("Content-Type", "application/json")
 	_ = json.NewEncoder(w).Encode(map[string]bool{"success": true})
 }

@@ -351,3 +351,22 @@ func TestRedactBugReportText(t *testing.T) {
 		t.Fatalf("localhost should be kept: %q", out)
 	}
 }
+
+// 설정에서 교회 이름을 바꾸면 주보가 읽는 church_info.json 의 이름도 바뀌고, 나머지 항목은 남는다
+func TestSyncChurchInfoName(t *testing.T) {
+	_ = os.Remove(churchInfoPath())
+	syncChurchInfoName("새교회", "NEW") // 파일이 없으면 만들지 않는다
+	if _, err := os.Stat(churchInfoPath()); err == nil {
+		t.Fatalf("file must not be created when it does not exist")
+	}
+
+	if err := saveChurchInfo(ChurchInfo{ChurchName: "옛교회", ChurchNameEn: "OLD", Pastor: "김목사", Tagline: "표어"}); err != nil {
+		t.Fatalf("seed: %v", err)
+	}
+	defer os.Remove(churchInfoPath())
+	syncChurchInfoName("새교회", "NEW")
+	got := loadChurchInfo()
+	if got.ChurchName != "새교회" || got.ChurchNameEn != "NEW" || got.Pastor != "김목사" || got.Tagline != "표어" {
+		t.Fatalf("got %+v", got)
+	}
+}
