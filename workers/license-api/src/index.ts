@@ -12,6 +12,7 @@
  *   POST /api/verify           - 24시간 주기 라이선스 검증
  *   POST /api/portal           - 결제 정보 조회 + 취소 기능
  *   POST /api/webhook          - 토스페이먼츠 웹훅 수신
+ *   POST /api/bug-report       - 앱의 문제 신고 → GitHub 이슈 생성
  */
 
 import { Hono } from 'hono'
@@ -28,6 +29,7 @@ import type {
 } from './types'
 import { confirmPayment, getPayment, cancelPayment } from './toss'
 import { handleTossWebhook } from './webhook'
+import { createBugReportIssue, type BugReportRequest } from './bugReport'
 import {
   getSession,
   setSession,
@@ -716,6 +718,24 @@ app.post('/api/webhook', async (c) => {
 app.notFound((c) =>
   c.json<ErrorResponse>({ error: '요청한 경로를 찾을 수 없습니다.' }, 404),
 )
+
+// ─── 문제 신고 ────────────────────────────────────────────────────────────────
+
+app.post('/api/bug-report', async (c) => {
+  let body: BugReportRequest
+
+  try {
+    body = await c.req.json<BugReportRequest>()
+  } catch {
+    return c.json<ErrorResponse>({ error: '잘못된 요청 형식입니다.' }, 400)
+  }
+
+  const result = await createBugReportIssue(c.env, body)
+  if (!result.ok) {
+    return c.json<ErrorResponse>({ error: result.error }, result.status)
+  }
+  return c.json({ ok: true, issue: result.issue })
+})
 
 // ─── 전역 에러 핸들러 ─────────────────────────────────────────────────────────
 

@@ -336,3 +336,18 @@ func TestInstallOrderUpdatesWorshipType(t *testing.T) {
 		t.Fatalf("church name changed: %q", displayChurchName)
 	}
 }
+
+// 문제 신고에 싣기 전에 개인 정보가 지워지는지
+func TestRedactBugReportText(t *testing.T) {
+	in := `church=은혜교회 mail a.b@example.com password: "s3cret" streamKey=abcd-1234 ` +
+		`host 192.168.0.12:4455 local 127.0.0.1 path C:\Users\hong\Desktop\x /Users/hong/app`
+	out := redactBugReportText(in, "은혜교회")
+	for _, leak := range []string{"은혜교회", "a.b@example.com", "s3cret", "abcd-1234", "192.168.0.12", `\hong\`, "/Users/hong"} {
+		if strings.Contains(out, leak) {
+			t.Fatalf("leaked %q in %q", leak, out)
+		}
+	}
+	if !strings.Contains(out, "127.0.0.1") {
+		t.Fatalf("localhost should be kept: %q", out)
+	}
+}

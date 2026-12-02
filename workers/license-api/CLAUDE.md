@@ -11,6 +11,7 @@ Hono 기반. 토스페이먼츠 결제 + KV 스토리지.
 | `src/webhook.ts` | 토스페이먼츠 Webhook 처리 |
 | `src/kv.ts` | KV CRUD (`lic:` / `dev:` / `sess:` 키 네임스페이스) |
 | `src/crypto.ts` | HMAC-SHA256 서명 + 라이선스 키 생성 |
+| `src/bugReport.ts` | 앱의 문제 신고(`POST /api/bug-report`) → GitHub 이슈 생성. secret `GITHUB_TOKEN`, var `BUG_REPORT_REPO`(비공개 저장소 권장), 기기당 하루 10건 제한 |
 
 ## 결제 흐름
 

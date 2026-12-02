@@ -4,6 +4,7 @@ import { usePathname } from "next/navigation";
 import { useState, useEffect, useRef } from "react";
 import { useRecoilValue } from "recoil";
 import Sidebar from "./SideBar";
+import BugReportModal from "./BugReportModal";
 import { panelDetachedState } from "@/recoilState";
 import { panelApi } from "@/lib/apiClient";
 
@@ -94,6 +95,7 @@ export default function ProIconBar() {
   const pathname = usePathname();
   const panelDetached = useRecoilValue(panelDetachedState);
   const [sidebarOpen, setSidebarOpen] = useState(false);
+  const [bugOpen, setBugOpen] = useState(false);
   const [qrOpen, setQrOpen] = useState(false);
 
   return (
@@ -169,6 +171,20 @@ export default function ProIconBar() {
           {qrOpen && <QRPopover onClose={() => setQrOpen(false)} />}
         </div>
 
+        {/* 문제 신고 버튼 */}
+        <button
+          className="w-9 h-9 flex items-center justify-center rounded-lg text-pro-text-muted hover:text-pro-text hover:bg-pro-hover transition-all"
+          onClick={() => setBugOpen(true)}
+          title="문제 신고"
+        >
+          <span
+            className="material-symbols-outlined"
+            style={{ fontSize: "18px", fontVariationSettings: "'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 24" }}
+          >
+            bug_report
+          </span>
+        </button>
+
         {/* 설정 버튼 */}
         <button
           className="w-9 h-9 flex items-center justify-center rounded-lg text-pro-text-muted hover:text-pro-text hover:bg-pro-hover transition-all"
@@ -185,6 +201,7 @@ export default function ProIconBar() {
       </aside>
 
       <Sidebar open={sidebarOpen} onClose={() => setSidebarOpen(false)} />
+      <BugReportModal open={bugOpen} onClose={() => setBugOpen(false)} />
     </>
   );
 }

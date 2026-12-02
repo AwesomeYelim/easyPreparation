@@ -152,6 +152,9 @@ func Initialize(cfg Config) *App {
 	// Display 상태 복원 (이전 세션)
 	handlers.LoadDisplayState()
 
+	// 지난번에 보내지 못한 문제 신고 다시 보내기
+	go handlers.RetryPendingBugReports()
+
 	// 스케줄러 초기화
 	handlers.InitScheduler()
 	app.shutdownFns = append(app.shutdownFns, handlers.StopScheduler)

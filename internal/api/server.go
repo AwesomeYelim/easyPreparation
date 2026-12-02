@@ -220,6 +220,7 @@ func StartServer(dataChan chan types.DataEnvelope, readyCh ...chan struct{}) {
 			"buildTime": info.BuildTime,
 		})
 	})))
+	mux.Handle("/api/bug-report", middleware.CORS(http.HandlerFunc(handlers.BugReportHandler)))
 	mux.Handle("/api/update/check", middleware.CORS(http.HandlerFunc(handlers.UpdateCheckHandler)))
 	mux.Handle("/api/update/status", middleware.CORS(http.HandlerFunc(handlers.UpdateStatusHandler)))
 	mux.Handle("/api/update/download", middleware.CORS(http.HandlerFunc(handlers.UpdateDownloadHandler)))
