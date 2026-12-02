@@ -6,6 +6,7 @@ import { useRecoilState } from "recoil";
 import { inspectorOpenState } from "@/recoilState";
 import { useAuth } from "@/lib/LocalAuthContext";
 import { useLicense } from "@/lib/LicenseContext";
+import { apiClient } from "@/lib/apiClient";
 
 const TABS = [
   { href: "/bulletin", label: "Bulletin", short: "주보", shortcut: "F1" },
@@ -20,6 +21,18 @@ export default function ProTopBar() {
   const [inspOpen, setInspOpen] = useRecoilState(inspectorOpenState);
   const { church } = useAuth();
   const { license, openLicensePanel } = useLicense();
+
+  // 방송 중 표시 — 순서 패널이 닫혀 있어도 맞아야 해서 서버 상태를 직접 읽는다 (5초마다)
+  const [onAir, setOnAir] = useState(false);
+  useEffect(() => {
+    const poll = () =>
+      apiClient.getDisplayStatus()
+        .then((d: { stream?: { active?: boolean } }) => setOnAir(!!d?.stream?.active))
+        .catch(() => {});
+    poll();
+    const t = setInterval(poll, 5000);
+    return () => clearInterval(t);
+  }, []);
 
   // F1/F2/F3 단축키
   useEffect(() => {
@@ -104,8 +117,10 @@ export default function ProTopBar() {
 
       {/* 상태 표시 */}
       <div className="hidden sm:flex items-center gap-1.5 flex-shrink-0">
-        <div className="w-1.5 h-1.5 rounded-full bg-pro-draft" />
-        <span className="text-pro-text-dim text-[10px] hidden sm:block">OFF AIR</span>
+        <div className={`w-1.5 h-1.5 rounded-full ${onAir ? "bg-pro-live animate-pulse" : "bg-pro-draft"}`} />
+        <span className={`text-[10px] hidden sm:block ${onAir ? "text-pro-live font-bold" : "text-pro-text-dim"}`}>
+          {onAir ? "ON AIR" : "OFF AIR"}
+        </span>
       </div>
 
       {/* 시계 */}
@@ -152,7 +167,7 @@ export default function ProTopBar() {
           aria-label={inspOpen ? "인스펙터 패널 닫기" : "인스펙터 패널 열기"}
           aria-expanded={inspOpen}
         >
-          Broadcast
+          Studio
         </button>
       </div>
       </div>

@@ -75,6 +75,10 @@ export default function ProTimeline() {
   const [editingTotal, setEditingTotal] = useState(false);
   const [totalEditValue, setTotalEditValue] = useState("");
 
+  const notifyFail = useCallback(() => {
+    toast.error("프로젝터에 전달하지 못했습니다. 서버 연결을 확인하세요.", { id: "display-fail" });
+  }, []);
+
   const containerRef = useRef<HTMLDivElement>(null);
   const dragRef = useRef<DragState | null>(null);
   // items/itemTimers는 ref로 최신값만 참조 — 변경 시 카운트다운 재시작 방지
@@ -214,14 +218,14 @@ export default function ProTimeline() {
           {/* 재생 버튼 */}
           <button
             className="w-5 h-5 flex items-center justify-center rounded hover:bg-white/10 text-[#666] hover:text-white transition-colors"
-            onClick={() => apiClient.navigateDisplay("prev")}
+            onClick={() => apiClient.navigateDisplay("prev").catch(notifyFail)}
             title="이전"
           >
             <span className="material-symbols-outlined" style={{ fontSize: "13px" }}>skip_previous</span>
           </button>
           <button
             className="w-5 h-5 flex items-center justify-center rounded hover:bg-white/10 text-[#666] hover:text-white transition-colors"
-            onClick={() => apiClient.navigateDisplay("next")}
+            onClick={() => apiClient.navigateDisplay("next").catch(notifyFail)}
             title="다음"
           >
             <span className="material-symbols-outlined" style={{ fontSize: "13px" }}>skip_next</span>
@@ -285,7 +289,10 @@ export default function ProTimeline() {
                 ? "bg-pro-accent/20 text-pro-accent"
                 : "text-[#555] hover:text-[#888] hover:bg-white/5"
             }`}
-            onClick={() => { apiClient.timerControl("toggle"); setAutoEnabled((v) => !v); }}
+            onClick={() => {
+              setAutoEnabled((v) => !v);
+              apiClient.timerControl("toggle").catch(() => { setAutoEnabled((v) => !v); notifyFail(); });
+            }}
             title="자동 진행 ON/OFF"
           >
             AUTO
@@ -300,13 +307,13 @@ export default function ProTimeline() {
             onClick={() => {
               if (serviceStart !== null) {
                 setServiceStart(null);
-                apiClient.timerControl("disable");
+                apiClient.timerControl("disable").catch(notifyFail);
               } else {
                 setServiceStart(Date.now());
-                apiClient.timerControl("enable");
+                apiClient.timerControl("enable").catch(notifyFail);
               }
             }}
-            title={serviceStart !== null ? "서비스 타이머 리셋" : "서비스 시작 (경과 시간 측정 시작)"}
+            title={serviceStart !== null ? "서비스 타이머 리셋 (자동 넘김도 꺼짐)" : "서비스 시작 (경과 시간 측정 + 자동 넘김 켜기)"}
           >
             {serviceStart !== null ? "■" : "▶"}
           </button>
@@ -351,7 +358,7 @@ export default function ProTimeline() {
                   borderRight: i < items.length - 1 ? "1px solid #1c1c1c" : "none",
                   transition: "background 0.15s, border-top-color 0.15s",
                 }}
-                onClick={() => apiClient.jumpDisplay(i)}
+                onClick={() => apiClient.jumpDisplay(i).catch(notifyFail)}
                 onDoubleClick={(e) => {
                   e.stopPropagation();
                   setEditingKey(item.key);

@@ -31,6 +31,22 @@ async function toJSON(res: Response): Promise<any> {
   }
 }
 
+/**
+ * 진행 조작(넘김·점프·타이머·순서 추가/삭제/이동)용. HTTP 오류면 서버 메시지로 throw 한다.
+ * fetch 는 4xx/5xx 에도 예외를 내지 않아서, 이게 없으면 호출자의 catch 가 서버 거절을 알 수 없다.
+ */
+async function okOrThrow(res: Response): Promise<Response> {
+  if (res.ok) return res;
+  let msg = `HTTP ${res.status}`;
+  try {
+    const j = JSON.parse(await res.clone().text());
+    if (j?.error) msg = String(j.error);
+  } catch {
+    // 본문이 JSON 이 아니면 상태 코드만
+  }
+  throw new Error(msg);
+}
+
 type SongItem = { title: string; lyrics: string };
 
 /** Display 창 참조 — 이미 열려있으면 reload 방지 */
@@ -144,14 +160,14 @@ export const apiClient = {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ direction }),
-    }),
+    }).then(okOrThrow),
 
   jumpDisplay: (index: number, subPageIdx?: number) =>
     fetch(`${BASE_URL}/display/jump`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ index, subPageIdx: subPageIdx ?? 0 }),
-    }),
+    }).then(okOrThrow),
 
   // 항목(셀) 단위 PTZ 프리셋 — live 순서 + 현재 예배 타입 config에 함께 반영 (0 = 삭제)
   patchDisplayItemPreset: (index: number, ptzPreset: number) =>
@@ -180,7 +196,7 @@ export const apiClient = {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ action, factor }),
-    }),
+    }).then(okOrThrow),
 
   sendLyricsToDisplay: (songs: { title: string; lyrics: string; bpm: number }[]) =>
     fetch(`${BASE_URL}/display/lyrics-order`, {
@@ -205,21 +221,21 @@ export const apiClient = {
         ...(source ? { source } : {}),
         ...(afterIdx !== undefined ? { afterIdx } : {}),
       }),
-    }),
+    }).then(okOrThrow),
 
   removeFromDisplay: (index: number) =>
     fetch(`${BASE_URL}/display/remove`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ index }),
-    }),
+    }).then(okOrThrow),
 
   reorderDisplay: (from: number, to: number) =>
     fetch(`${BASE_URL}/display/reorder`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ from, to }),
-    }),
+    }).then(okOrThrow),
 
   downloadFile: async (fileName: string): Promise<void> => {
     // Desktop 모드: 서버가 ~/Downloads에 직접 저장 + 폴더 열기

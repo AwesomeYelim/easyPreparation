@@ -59,11 +59,15 @@ define kill_ports
 endef
 endif
 
+# Next dev 는 화면을 처음 열 때 그 화면을 컴파일해서 탭 이동이 몇 초 멈춘다 → 시작할 때 미리 한 번씩 연다
+WARM_PAGES = for p in bulletin lyrics bible mobile; do curl -sf http://localhost:3000/$$p/ >/dev/null 2>&1; done
+
 # ── 개발 모드: Go 서버 + Next.js dev server 동시 실행 ───────────────────────
 dev:
 	$(call kill_ports,3000 3001 3002 8080)
 	@echo "Starting Go server (:8080) + Next.js dev (:3000)..."
 	@(cd ui && NEXT_PUBLIC_DEV_MODE=true $(RUN_NPM) run dev &) && \
+	(until curl -sf http://localhost:3000 >/dev/null 2>&1; do sleep 0.5; done; $(WARM_PAGES) &) ; \
 	EASYPREP_DEV=true go run -tags dev ./cmd/server/
 
 # ── 재시작: 기존 프로세스 종료 + .next 캐시 삭제 + dev ──────────────────────
@@ -145,7 +149,7 @@ build-desktop-linux: build-frontend
 dev-desktop:
 	$(call kill_ports,3000 8080)
 	@echo "Starting Next.js dev (:3000) + Wails Desktop..."
-	@( 	  trap 'kill $$(jobs -p) 2>/dev/null; exit 0' EXIT INT TERM; 	  (cd ui && NEXT_PUBLIC_DEV_MODE=true NEXT_PUBLIC_WS_URL=ws://localhost:8080/ws $(RUN_NPM) exec -- next dev -p 3000) & 	  echo "Next.js 시작 대기 중..."; 	  until curl -sf http://localhost:3000 >/dev/null 2>&1; do sleep 0.5; done; 	  echo "Next.js 준비 완료 — Wails Desktop 시작"; 	  export PATH="$$HOME/go/bin:/usr/local/go/bin:$(NODE_BIN_DIR):$$PATH" && 	  export EASYPREP_DEV=true && 	  go run -tags dev ./cmd/desktop; 	)
+	@( 	  trap 'kill $$(jobs -p) 2>/dev/null; exit 0' EXIT INT TERM; 	  (cd ui && NEXT_PUBLIC_DEV_MODE=true NEXT_PUBLIC_WS_URL=ws://localhost:8080/ws $(RUN_NPM) exec -- next dev -p 3000) & 	  echo "Next.js 시작 대기 중..."; 	  until curl -sf http://localhost:3000 >/dev/null 2>&1; do sleep 0.5; done; 	  echo "Next.js 준비 완료 — Wails Desktop 시작"; 	  ($(WARM_PAGES) &) ; 	  export PATH="$$HOME/go/bin:/usr/local/go/bin:$(NODE_BIN_DIR):$$PATH" && 	  export EASYPREP_DEV=true && 	  go run -tags dev ./cmd/desktop; 	)
 
 # ── 랜딩 페이지 빌드 ──────────────────────────────────────────────────────────
 build-landing:

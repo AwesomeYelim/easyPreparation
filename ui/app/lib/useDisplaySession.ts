@@ -145,6 +145,8 @@ export function useDisplaySession({ pollMs = 5000, onOrder, onIdxChange }: Optio
   }, [subscribe, setItems, setSubIdx, ensureUniqueKeys, moveIdx]);
 
   // ── 폴링 (보일 때만) ──
+  // 조작이 실패했을 때 먼저 바꿔 둔 화면을 서버 값으로 되돌리는 데도 쓴다
+  const refreshRef = useRef<() => void>(() => {});
   useEffect(() => {
     if (!pageVisible) return;
     const poll = () =>
@@ -161,6 +163,7 @@ export function useDisplaySession({ pollMs = 5000, onOrder, onIdxChange }: Optio
           }
         })
         .catch((e: unknown) => console.error("display/status poll 에러:", e));
+    refreshRef.current = poll;
     poll();
     const t = setInterval(poll, pollMs);
     return () => clearInterval(t);
@@ -172,12 +175,18 @@ export function useDisplaySession({ pollMs = 5000, onOrder, onIdxChange }: Optio
   const jump = useCallback((index: number, subPage?: number) => {
     setIdx(index);
     if (subPage !== undefined) setSubIdx(subPage);
-    return apiClient.jumpDisplay(index, subPage);
+    return apiClient.jumpDisplay(index, subPage).catch((e) => {
+      refreshRef.current(); // 먼저 옮겨 둔 위치를 서버 값으로 되돌린다
+      throw e;
+    });
   }, [setIdx, setSubIdx]);
 
   const toggleTimer = useCallback(() => {
     setTimerOn((v) => !v); // WS 도착 전 즉시 반영
-    return apiClient.timerControl("toggle");
+    return apiClient.timerControl("toggle").catch((e) => {
+      setTimerOn((v) => !v);
+      throw e;
+    });
   }, []);
 
   /** 방송 시작/종료. 결과를 돌려주므로 화면별로 토스트 등을 띄운다. */
@@ -188,8 +197,22 @@ export function useDisplaySession({ pollMs = 5000, onOrder, onIdxChange }: Optio
         const data: any = await apiClient.streamControl(start ? "start" : "stop", opts?.includeThumbnail, opts?.isTest, opts?.includeTitle);
         // 종료도 서버 응답을 본다 — OBS 가 종료를 거부하면 {ok:false,error} 가 온다
         const ok = start ? !!(data?.ok || data?.active) : !!data?.ok;
-        if (ok) setStreamStatus((s) => ({ ...s, active: start }));
-        return { ok, error: data?.error as string | undefined };
+        if (!ok) return { ok, error: data?.error as string | undefined };
+        if (start) {
+          // 서버는 "준비를 시작했다"는 뜻으로 먼저 ok 를 준다. OBS 가 실제로 송출을 시작할 때까지 확인한다
+          // (유튜브 방송 생성 + OBS 시작 대기 30초를 감안해 최대 45초).
+          let active = false;
+          for (let i = 0; i < 30 && !active; i++) {
+            await new Promise((r) => setTimeout(r, 1500));
+            const st: any = await apiClient.streamControl("status").catch(() => null);
+            active = !!st?.active;
+            if (active) setStreamStatus(st);
+          }
+          if (!active) return { ok: false, error: "OBS 가 방송을 시작하지 못했습니다. OBS 화면(팝업·연결 상태)을 확인하세요." };
+          return { ok: true, error: undefined };
+        }
+        setStreamStatus((s) => ({ ...s, active: false }));
+        return { ok, error: undefined };
       } finally {
         setStreamBusy(false);
       }
@@ -215,10 +238,17 @@ export function useDisplaySession({ pollMs = 5000, onOrder, onIdxChange }: Optio
       if (to <= n) n++;
       return Math.max(0, Math.min(n, itemsLenRef.current - 1));
     });
-    return apiClient.reorderDisplay(from, to).finally(() => {
-      reorderLockRef.current = false;
-      setTimeout(() => { reorderSuppressRef.current = false; }, 1500);
-    });
+    return apiClient.reorderDisplay(from, to)
+      .then(
+        () => { setTimeout(() => { reorderSuppressRef.current = false; }, 1500); },
+        (e) => {
+          // 실패 — 먼저 바꿔 둔 순서를 서버 값으로 되돌린다
+          reorderSuppressRef.current = false;
+          refreshRef.current();
+          throw e;
+        },
+      )
+      .finally(() => { reorderLockRef.current = false; });
   }, [setItems, setIdx]);
 
   return {

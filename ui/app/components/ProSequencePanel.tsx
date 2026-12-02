@@ -35,6 +35,8 @@ export default function ProSequencePanel({ standalone = false }: ProSequencePane
   } = session;
   // 되돌릴 수 없는 조작(항목 삭제·방송 시작/종료)은 한 번 묻는다
   const [confirm, setConfirm] = useState<{ message: string; label: string; run: () => void } | null>(null);
+  const confirmOpenRef = useRef(false);
+  confirmOpenRef.current = confirm !== null;
   const includeThumbnail = useRecoilValue(includeThumbnailOnStreamState);
   const includeTitle = useRecoilValue(includeTitleOnStreamState);
   const [viewMode, setViewMode] = useState<"list" | "grid">("list");
@@ -75,7 +77,14 @@ export default function ProSequencePanel({ standalone = false }: ProSequencePane
   // 사이드바 자동 스크롤 없음 — 현재 항목이 바뀌어도(클릭/자연 진행/폴링 모두) 운영자의 스크롤 위치를 건드리지 않는다.
 
   // --- Navigation ---
-  const { navigate: handleNav, jump, setStream, reorder } = session;
+  const { navigate: sessionNav, jump: sessionJump, setStream, reorder: sessionReorder } = session;
+  // 실패를 삼키지 않는다 — 같은 알림이 쌓이지 않게 id 고정
+  const notifyFail = useCallback(() => {
+    toast.error("프로젝터에 전달하지 못했습니다. 서버 연결을 확인하세요.", { id: "display-fail" });
+  }, []);
+  const handleNav = useCallback((dir: "prev" | "next") => { sessionNav(dir).catch(notifyFail); }, [sessionNav, notifyFail]);
+  const jump = useCallback((index: number, subPage?: number) => { sessionJump(index, subPage).catch(notifyFail); }, [sessionJump, notifyFail]);
+  const reorder = useCallback((from: number, to: number) => { sessionReorder(from, to).catch(notifyFail); }, [sessionReorder, notifyFail]);
 
   const handleJump = useCallback((index: number) => {
     jump(index);
@@ -94,8 +103,7 @@ export default function ProSequencePanel({ standalone = false }: ProSequencePane
       label: "삭제",
       run: () => {
         apiClient.removeFromDisplay(index)
-          .then((res) => { if (!res.ok) toast.error("삭제하지 못했습니다."); })
-          .catch(() => toast.error("삭제하지 못했습니다. 서버 연결을 확인하세요."));
+          .catch(() => toast.error("삭제하지 못했습니다."));
       },
     });
   }, [items]);
@@ -208,6 +216,8 @@ export default function ProSequencePanel({ standalone = false }: ProSequencePane
       const tag = target?.tagName;
       if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return;
       if (target?.isContentEditable) return;
+      if (confirmOpenRef.current) return; // 확인 창이 떠 있는 동안은 슬라이드를 넘기지 않는다
+      if (tag === "BUTTON" && (e.key === " " || e.key === "Spacebar")) return; // 버튼 위 스페이스는 그 버튼을 누르는 키
       if (blocked) return;
       if (e.key === "ArrowRight" || e.key === "ArrowLeft" || e.key === "ArrowDown" || e.key === "ArrowUp" || e.key === " " || e.key === "Spacebar") {
         e.preventDefault();
