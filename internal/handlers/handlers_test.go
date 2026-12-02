@@ -9,6 +9,7 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
+	"strings"
 	"testing"
 )
 
@@ -278,4 +279,60 @@ func TestIntegrationDisplayStatus(t *testing.T) {
 		t.Fatal("응답에 'count' 키 없음")
 	}
 	t.Logf("통합 display 상태 OK: idx=%.0f, count=%.0f", body["idx"], body["count"])
+}
+
+// 다시 보낼 때 추가 항목은 원래 자리에, 숨김은 같은 항목에 남는다
+func TestCarryLiveExtras(t *testing.T) {
+	old := []map[string]interface{}{
+		{"key": "1", "title": "전주"},
+		{"title": "자료", "source": "material"},
+		{"key": "2", "title": "찬송", "hidden": true},
+		{"key": "3", "title": "대표기도"},
+		{"title": "찬양", "source": "lyrics"},
+		{"key": "4", "title": "광고"},
+		{"title": "성경", "source": "bible"},
+	}
+	// 새 순서: 광고(4)가 빠지고 축도(5)가 생겼다
+	order := []map[string]interface{}{
+		{"key": "1", "title": "전주"},
+		{"key": "2", "title": "찬송"},
+		{"key": "3", "title": "대표기도"},
+		{"key": "5", "title": "축도"},
+	}
+	got := carryLiveExtras(order, old)
+
+	var titles []string
+	for _, it := range got {
+		titles = append(titles, it["title"].(string))
+	}
+	want := []string{"전주", "자료", "찬송", "대표기도", "찬양", "축도", "성경"}
+	if strings.Join(titles, ",") != strings.Join(want, ",") {
+		t.Fatalf("order = %v, want %v", titles, want)
+	}
+	if h, _ := got[2]["hidden"].(bool); !h {
+		t.Fatalf("hidden flag on 찬송 was lost")
+	}
+	if h, _ := got[0]["hidden"].(bool); h {
+		t.Fatalf("전주 must not be hidden")
+	}
+}
+
+// 스케줄러 경로(byOperator=false)도 예배 종류·위치를 갱신하고 교회 이름은 건드리지 않는다
+func TestInstallOrderUpdatesWorshipType(t *testing.T) {
+	orderMu.Lock()
+	currentWorshipType = "main_worship"
+	currentIdx, currentSubPageIdx = 7, 3
+	displayChurchName = "테스트교회"
+	orderMu.Unlock()
+
+	installOrder([]map[string]interface{}{{"key": "1", "title": "전주"}}, "wed_worship", nil, false)
+
+	orderMu.RLock()
+	defer orderMu.RUnlock()
+	if currentWorshipType != "wed_worship" || currentIdx != 0 || currentSubPageIdx != 0 {
+		t.Fatalf("state = type %q idx %d sub %d", currentWorshipType, currentIdx, currentSubPageIdx)
+	}
+	if displayChurchName != "테스트교회" {
+		t.Fatalf("church name changed: %q", displayChurchName)
+	}
 }

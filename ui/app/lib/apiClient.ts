@@ -120,11 +120,12 @@ export const apiClient = {
     fetch(`${BASE_URL}/api/worship-order?type=${type}`)
       .then(toJSON) as Promise<WorshipOrderItem[]>,
 
-  saveWorshipOrder: (type: string, items: WorshipOrderItem[]) =>
+  // autosave: 편집 중 자동 저장 — 저장본만 바꾸고, 프로젝터에 떠 있는 순서는 건드리지 않는다
+  saveWorshipOrder: (type: string, items: WorshipOrderItem[], autosave = false) =>
     fetch(`${BASE_URL}/api/worship-order`, {
       method: "PUT",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ type, items }),
+      body: JSON.stringify({ type, items, ...(autosave ? { autosave: true } : {}) }),
     }),
 
   submitBulletin: (payload: { mark: string; targetInfo: WorshipOrderItem[]; target: string; email?: string }) =>

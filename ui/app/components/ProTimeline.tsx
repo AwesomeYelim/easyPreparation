@@ -293,7 +293,7 @@ export default function ProTimeline() {
               setAutoEnabled((v) => !v);
               apiClient.timerControl("toggle").catch(() => { setAutoEnabled((v) => !v); notifyFail(); });
             }}
-            title="자동 진행 ON/OFF"
+            title="슬라이드 자동 넘김 ON/OFF — 넘김 간격은 서버 규칙(전주 60초, 찬송 쪽당 15초 등)을 따르고, 아래 예상 시간과는 무관합니다"
           >
             AUTO
           </button>
@@ -305,15 +305,11 @@ export default function ProTimeline() {
                 : "text-[#555] hover:text-[#888] hover:bg-white/5"
             }`}
             onClick={() => {
-              if (serviceStart !== null) {
-                setServiceStart(null);
-                apiClient.timerControl("disable").catch(notifyFail);
-              } else {
-                setServiceStart(Date.now());
-                apiClient.timerControl("enable").catch(notifyFail);
-              }
+              // 경과 시간 측정만 한다. 슬라이드 자동 넘김은 옆의 AUTO 버튼만 켜고 끈다
+              // (예전에는 ▶ 가 자동 넘김까지 켜서, 시간만 재려다 슬라이드가 저절로 넘어갔다)
+              setServiceStart(serviceStart !== null ? null : Date.now());
             }}
-            title={serviceStart !== null ? "서비스 타이머 리셋 (자동 넘김도 꺼짐)" : "서비스 시작 (경과 시간 측정 + 자동 넘김 켜기)"}
+            title={serviceStart !== null ? "경과 시간 리셋" : "경과 시간 측정 시작 (자동 넘김은 AUTO 버튼)"}
           >
             {serviceStart !== null ? "■" : "▶"}
           </button>

@@ -75,13 +75,37 @@ export default function Bulletin() {
 
   // 예배 순서 API에서 로드 — 항상 서버 데이터와 동기화
   // 예배 타입 변경 또는 마운트 시 항상 서버에서 로드 (서버가 source of truth)
+  const loadedTypeRef = useRef<string | null>(null); // 서버 로드가 끝난 예배 타입 — 끝나기 전에는 자동 저장하지 않는다
+  const lastSavedRef = useRef(""); // 마지막으로 서버와 같았던 내용 (같은 내용을 다시 저장하지 않게)
   useEffect(() => {
+    loadedTypeRef.current = null;
     apiClient.getWorshipOrder(selectedWorshipType).then((data) => {
       if (Array.isArray(data) && data.length > 0) {
+        lastSavedRef.current = JSON.stringify(processSelectedInfo(data));
         setWorshipOrder((prev) => ({ ...prev, [selectedWorshipType]: data }));
+      } else {
+        lastSavedRef.current = "";
       }
-    }).catch((err) => console.error("예배 순서 로드 실패:", err));
+      loadedTypeRef.current = selectedWorshipType;
+    }).catch((err) => console.error("예배 순서 로드 실패:", err)); // 로드 실패 시에는 자동 저장도 막힌 채로 둔다
   }, [selectedWorshipType]);
+
+  // 편집하면 저장본(config)에 자동 저장 — 저장 버튼이 없어서 탭을 옮기면 편집이 사라지던 것 방지.
+  // 프로젝터에 떠 있는 순서는 "프로젝터에 보내기"를 눌러야만 바뀐다.
+  useEffect(() => {
+    if (loadedTypeRef.current !== selectedWorshipType) return;
+    const items = processSelectedInfo(selectedInfo ?? []);
+    if (items.length === 0) return; // 빈 순서는 저장하지 않는다
+    const json = JSON.stringify(items);
+    if (json === lastSavedRef.current) return;
+    const type = selectedWorshipType;
+    const timer = setTimeout(() => {
+      apiClient.saveWorshipOrder(type, items, true)
+        .then((res) => { if (res.ok) lastSavedRef.current = json; })
+        .catch(() => {});
+    }, 800);
+    return () => clearTimeout(timer);
+  }, [selectedInfo, selectedWorshipType]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
     const ignored = new Set(["navigate", "order", "keepalive", "position"]);

@@ -370,26 +370,11 @@ func executeSchedule(entry ScheduleEntry) {
 		return
 	}
 
-	// 타이머 초기화 + 순서 교체 (스케줄러의 교체는 운영자 활동으로 치지 않는다)
-	stopServerTimer()
-	orderMu.Lock()
-	currentOrder = order
-	currentIdx = 0
-	orderMu.Unlock()
-
-	// WS broadcast
-	BroadcastMessage("order", map[string]interface{}{
-		"items":      order,
-		"churchName": displayChurchName,
-	})
-	go saveDisplayState()
-
-	// OBS 씬 전환
-	if len(order) > 0 {
-		if title, ok := order[0]["title"].(string); ok {
-			go obs.Get().SwitchScene(title)
-		}
-	}
+	// 수동 전송과 같은 경로로 올린다 — 예배 종류·말씀 제목 스냅샷까지 갱신해야
+	// PTZ 되쓰기와 유튜브 제목이 지난 전송 값이 아니라 이번 예배 기준이 된다.
+	// (스케줄러의 교체는 운영자 활동으로 치지 않고, 지난 예배의 추가 항목·숨김은 가져오지 않는다)
+	injectBibleRef(order)
+	installOrder(order, entry.WorshipType, nil, false)
 
 	BroadcastMessage("schedule_started", map[string]interface{}{
 		"worshipType": entry.WorshipType,

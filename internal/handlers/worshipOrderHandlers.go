@@ -64,8 +64,9 @@ func getWorshipOrder(w http.ResponseWriter, r *http.Request) {
 // PUT /api/worship-order
 func putWorshipOrder(w http.ResponseWriter, r *http.Request) {
 	var body struct {
-		Type  string                   `json:"type"`
-		Items []map[string]interface{} `json:"items"`
+		Type     string                   `json:"type"`
+		Items    []map[string]interface{} `json:"items"`
+		Autosave bool                     `json:"autosave"` // 편집 중 자동 저장 — 라이브 순서 갱신 생략
 	}
 	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
 		httpx.Error(w, http.StatusBadRequest, "Invalid JSON")
@@ -96,7 +97,10 @@ func putWorshipOrder(w http.ResponseWriter, r *http.Request) {
 
 	// config 변경 시 현재 display 순서에 해당 항목이 있으면 자동 재전처리
 	// (현재 로드된 예배 타입과 일치할 때만 — refreshDisplayIfNeeded 참고)
-	go refreshDisplayIfNeeded(body.Type, body.Items)
+	// 자동 저장은 타이핑 도중의 값이라 프로젝터에 반영하지 않는다 ("보내기"·PDF 생성 때만 반영)
+	if !body.Autosave {
+		go refreshDisplayIfNeeded(body.Type, body.Items)
+	}
 
 	w.Header().Set("Content-Type", "application/json")
 	json.NewEncoder(w).Encode(map[string]interface{}{"ok": true})

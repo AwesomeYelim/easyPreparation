@@ -28,15 +28,15 @@ import (
 
 // 현재 예배 순서 메모리 저장
 var (
-	orderMu            sync.RWMutex
-	currentOrder       []map[string]interface{}
-	currentIdx         int
-	currentSubPageIdx  int
+	orderMu             sync.RWMutex
+	currentOrder        []map[string]interface{}
+	currentIdx          int
+	currentSubPageIdx   int
 	currentSubPageTotal int // Display 가 마지막으로 보고한 현재 항목의 서브페이지 수 (navigate 도착 항목 예측용)
-	displayChurchName  string
-	currentWorshipType string // 현재 로드된 예배 타입 (config 변경 시 자동 갱신 판단용)
-	lastSermonTitle    string // 마지막으로 Display에 전송된 순서의 말씀 제목 (유튜브 설명란 싱크용 스냅샷)
-	lastScripture      string // 마지막으로 Display에 전송된 순서의 성경봉독 참조
+	displayChurchName   string
+	currentWorshipType  string // 현재 로드된 예배 타입 (config 변경 시 자동 갱신 판단용)
+	lastSermonTitle     string // 마지막으로 Display에 전송된 순서의 말씀 제목 (유튜브 설명란 싱크용 스냅샷)
+	lastScripture       string // 마지막으로 Display에 전송된 순서의 성경봉독 참조
 	// 운영자가 마지막으로 순서를 보내거나 넘긴 시각 (orderMu 로 보호).
 	// 예배 자동 시작이 진행 중인 예배를 덮어쓰지 않도록 판단하는 데 쓴다.
 	// 재시작 시 복원된 상태는 활동으로 치지 않는다(지난주 위치가 남아 있어도 자동 시작을 막지 않게).
@@ -702,7 +702,30 @@ func DisplayOrderHandler(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
-	// 말씀 항목에 직전 성경봉독의 구절 참조를 bibleRef로 주입
+	injectBibleRef(order)
+
+	// 다시 보낼 때: 라이브 순서에만 있던 추가 항목(가사·성경·자료)과 숨김을 새 순서로 옮긴다
+	orderMu.RLock()
+	old := currentOrder
+	orderMu.RUnlock()
+	order = carryLiveExtras(order, old)
+
+	BroadcastMessage("display_loading", map[string]interface{}{
+		"message": "준비 완료!",
+		"done":    true,
+	})
+
+	installOrder(order, newWorshipType, &newChurchName, true)
+
+	// 생성 이력 기록 (order 포함) — email 없으면 RecordGeneration 내부에서 "local@localhost" 사용
+	go RecordGeneration(displayEmail, "display", time.Now().Format("060102"), "", "success", order)
+
+	w.Header().Set("Content-Type", "application/json")
+	_ = json.NewEncoder(w).Encode(map[string]interface{}{"ok": true, "count": len(order)})
+}
+
+// injectBibleRef — 말씀 항목에 직전 성경봉독의 구절 참조를 bibleRef로 주입
+func injectBibleRef(order []map[string]interface{}) {
 	var lastBibleRef string
 	for i := range order {
 		title, _ := order[i]["title"].(string)
@@ -716,43 +739,96 @@ func DisplayOrderHandler(w http.ResponseWriter, r *http.Request) {
 			order[i]["bibleRef"] = lastBibleRef
 		}
 	}
+}
 
-	// 기존 order에서 lyrics/bible/material source 항목 보존 (깊은 복사로 보존)
-	orderMu.RLock()
-	var preserved []map[string]interface{}
-	for _, item := range currentOrder {
-		if src, ok := item["source"].(string); ok && (src == "lyrics" || src == "bible" || src == "material") {
-			preserved = append(preserved, item)
+// isLiveExtra — 순서 편집본(config)에는 없고 라이브 순서에만 붙는 항목(가사·성경·자료 추가분)
+func isLiveExtra(item map[string]interface{}) bool {
+	src, _ := item["source"].(string)
+	return src == "lyrics" || src == "bible" || src == "material"
+}
+
+// orderItemKey — 다시 보낸 순서에서 같은 항목을 찾는 키 (key + 제목)
+func orderItemKey(item map[string]interface{}) string {
+	title, _ := item["title"].(string)
+	return fmt.Sprint(item["key"]) + "|" + title
+}
+
+// carryLiveExtras — "프로젝터에 보내기"를 다시 눌렀을 때 라이브 순서(old)에만 있던 것을 새 순서로 옮긴다.
+//   - 추가 항목(가사·성경·자료)은 원래 바로 앞에 있던 순서 항목 뒤에 다시 넣는다. 그 항목이 없어졌으면 맨 뒤에 붙인다.
+//   - 숨김(hidden)은 같은 항목(key + 제목)에 그대로 옮긴다.
+func carryLiveExtras(order, old []map[string]interface{}) []map[string]interface{} {
+	if len(old) == 0 {
+		return order
+	}
+	hidden := map[string]bool{}
+	var atStart []map[string]interface{}           // 맨 앞에 있던 추가 항목
+	after := map[string][]map[string]interface{}{} // 앞 항목 키 → 그 뒤에 있던 추가 항목들
+	var anchors []string                           // 추가 항목이 달린 앞 항목 키 (원래 순서)
+	anchor, hasAnchor := "", false
+	for _, it := range old {
+		if isLiveExtra(it) {
+			if !hasAnchor {
+				atStart = append(atStart, it)
+				continue
+			}
+			if _, ok := after[anchor]; !ok {
+				anchors = append(anchors, anchor)
+			}
+			after[anchor] = append(after[anchor], it)
+			continue
+		}
+		anchor, hasAnchor = orderItemKey(it), true
+		if h, _ := it["hidden"].(bool); h {
+			hidden[anchor] = true
 		}
 	}
-	orderMu.RUnlock()
 
-	if len(preserved) > 0 {
-		order = append(order, preserved...)
+	merged := make([]map[string]interface{}, 0, len(order)+len(atStart))
+	merged = append(merged, atStart...)
+	for _, it := range order {
+		k := orderItemKey(it)
+		if hidden[k] {
+			it["hidden"] = true
+		}
+		merged = append(merged, it)
+		if extras, ok := after[k]; ok {
+			merged = append(merged, extras...)
+			delete(after, k)
+		}
 	}
+	// 앞 항목이 새 순서에서 없어진 추가 항목은 맨 뒤로
+	for _, k := range anchors {
+		merged = append(merged, after[k]...)
+	}
+	return merged
+}
 
+// installOrder — 준비된 순서를 라이브 순서로 올린다. 수동 전송과 스케줄러 자동 시작이 같이 쓴다.
+// 타이머 초기화, 예배 종류·말씀 제목 스냅샷 갱신, 화면 방송, 상태 저장, 첫 항목 OBS 장면 전환까지 한다.
+// churchName 이 nil 이면 교회 이름은 그대로 둔다. byOperator 가 false 면 운영자 활동 시각을 갱신하지 않는다.
+func installOrder(order []map[string]interface{}, worshipType string, churchName *string, byOperator bool) {
 	// 새 순서 로드 시 타이머 초기화
 	stopServerTimer()
 
-	// 유튜브 설명란 싱크용 스냅샷 — "방송 시작" 시점이 아니라 지금(Display 전송 시점) 기준으로 고정
+	// 유튜브 설명란 싱크용 스냅샷 — "방송 시작" 시점이 아니라 지금(순서를 올리는 시점) 기준으로 고정
 	// 이후 다른 예배 타입을 잠깐 열어보는 등 currentOrder가 바뀌어도 이 값은 안 흔들림
 	snapSermonTitle, snapScripture := extractSermonData(order)
 
 	orderMu.Lock()
 	currentOrder = order
 	currentIdx = 0
-	lastOperatorActivity = time.Now()
-	displayChurchName = newChurchName
-	currentWorshipType = newWorshipType
+	currentSubPageIdx = 0
+	if byOperator {
+		lastOperatorActivity = time.Now()
+	}
+	if churchName != nil {
+		displayChurchName = *churchName
+	}
+	currentWorshipType = worshipType
 	lastSermonTitle = snapSermonTitle
 	lastScripture = snapScripture
 	cn := displayChurchName
 	orderMu.Unlock()
-
-	BroadcastMessage("display_loading", map[string]interface{}{
-		"message": "준비 완료!",
-		"done":    true,
-	})
 
 	BroadcastMessage("order", map[string]interface{}{"items": order, "churchName": cn})
 	go saveDisplayState()
@@ -763,12 +839,6 @@ func DisplayOrderHandler(w http.ResponseWriter, r *http.Request) {
 			go obs.Get().SwitchScene(title)
 		}
 	}
-
-	// 생성 이력 기록 (order 포함) — email 없으면 RecordGeneration 내부에서 "local@localhost" 사용
-	go RecordGeneration(displayEmail, "display", time.Now().Format("060102"), "", "success", order)
-
-	w.Header().Set("Content-Type", "application/json")
-	_ = json.NewEncoder(w).Encode(map[string]interface{}{"ok": true, "count": len(order)})
 }
 
 // DisplayNavigateHandler — POST /display/navigate
