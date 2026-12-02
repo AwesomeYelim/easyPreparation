@@ -286,7 +286,7 @@ export default function LyricsManager() {
         email: userInfo.email,
       });
 
-      if (!response.ok) throw new Error("가사 제출 실패");
+      if (!response.ok) throw new Error("가사 PDF 생성 실패");
 
       const blob = await response.blob();
       const url = window.URL.createObjectURL(blob);
@@ -304,7 +304,7 @@ export default function LyricsManager() {
       window.URL.revokeObjectURL(url);
     } catch (error) {
       console.error("가사 제출 중 에러:", error);
-      toast.error("가사 제출 중 오류가 발생했습니다.");
+      toast.error("가사 PDF 를 만들지 못했습니다.");
     } finally {
       setLoadingInfo({ is: false, msg: "" });
     }
@@ -479,8 +479,8 @@ export default function LyricsManager() {
                   className="flex items-center gap-1.5 px-4 py-2.5 bg-primary text-white text-sm font-bold rounded-lg hover:bg-primary/80 active:scale-95 transition-all shadow-sm"
                   onClick={handleSubmitLyrics}
                 >
-                  가사 제출
-                  <span>✓</span>
+                  가사 PDF 받기
+                  <span>↓</span>
                 </button>
               )}
             </div>

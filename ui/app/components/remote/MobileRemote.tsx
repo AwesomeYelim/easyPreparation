@@ -1,7 +1,7 @@
 "use client";
 
 /**
- * 모바일 리모컨 (/mobile) — 기존 Go 내장 mobile-remote.html 의 React 이식판.
+ * 모바일 리모컨 (/mobile) — 예전 Go 내장 HTML 리모컨을 대체한 React 판.
  * 같은 네트워크의 폰·태블릿이 QR 로 접속한다. 서버 주소는 접속한 주소(origin)를 그대로 쓴다.
  *
  * 기능: Display 실시간 미리보기 · 이전/다음 · 항목 점프 · 섹션 점프 · 서브페이지 진행바 ·
@@ -271,7 +271,7 @@ export default function MobileRemote() {
           <div className="flex gap-2 items-stretch">
             <div className="flex-1 min-w-0" style={{ maxWidth: "calc(50dvh * 16 / 9)" }}><DisplayPreview offline={!isOpen} /></div>
             <div className="flex flex-col gap-1.5 w-[96px] flex-shrink-0">
-              <QuickBtn icon="monitor" fill label="Stage" onClick={() => window.open(`${DISPLAY_ORIGIN}/display`, "_blank")} />
+              <QuickBtn icon="monitor" fill label="Stage" onClick={() => window.open(`${DISPLAY_ORIGIN}/display/stage`, "_blank")} />
               <QuickBtn
                 icon={timerOn ? "pause_circle" : "play_circle"}
                 label={timerOn ? "Timer ON" : "Timer"}
@@ -448,7 +448,7 @@ export default function MobileRemote() {
         <div className="grid grid-cols-4 h-16">
           <TabBtn icon="queue_music" label="Sequence" active={tab === "sequence"} onClick={() => setTab("sequence")} />
           <TabBtn icon="radio" label="Live" active={false} onClick={() => { setTab("sequence"); askStream(); }} />
-          <TabBtn icon="settings_remote" label="Controls" active={false} onClick={() => { setQrNonce(Date.now()); setQrOpen(true); }} />
+          <TabBtn icon="qr_code_2" label="QR" active={false} onClick={() => { setQrNonce(Date.now()); setQrOpen(true); }} />
           <TabBtn icon="settings" label="Settings" active={tab === "settings"} onClick={() => setTab("settings")} />
         </div>
       </nav>
@@ -539,7 +539,7 @@ function TabBtn({ icon, label, active, onClick }: { icon: string; label: string;
 function SettingLink({ icon, title, desc, href }: { icon: string; title: string; desc: string; href: string }) {
   return (
     <button
-      onClick={() => window.open(href, "_blank")}
+      onClick={() => window.open(`${DISPLAY_ORIGIN}${href}`, "_blank")}
       className="flex items-center gap-3 p-4 rounded-xl border text-left"
       style={{ background: C.low, borderColor: C.outlineVariant, color: C.primary }}
     >

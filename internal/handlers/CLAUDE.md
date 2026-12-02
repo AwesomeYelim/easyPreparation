@@ -11,7 +11,7 @@
 | `apiHandlers.go` | `/submit`, `/api/user`, `/api/worship-order` 등 REST API |
 | `websocket.go` | `/ws` WebSocket — 진행상황, display 상태, 스케줄 카운트다운 |
 | `scheduler.go` | 예배 시간 자동 감지 → 카운트다운 → 순서 로드 → OBS 스트리밍 |
-| `mobileRemote.go` | `/mobile` PWA 리모컨 (인라인 HTML, Stitch 디자인) |
+| `mobileRemote.go` | `/mobile` 리모컨의 PWA 파일(manifest·sw.js)·QR 서빙 — 화면 자체는 Next `ui/app/components/remote/MobileRemote.tsx` |
 | `obsSourceHandlers.go` | OBS 소스 관리 API  |
 | `templateHandlers.go` | 예배 템플릿 관리 API |
 | `materialHandlers.go` | 자료 이미지 업로드·서빙 (`data/materials/`) — 순서 항목 `info: "material"` 로 Display 에 표시 |

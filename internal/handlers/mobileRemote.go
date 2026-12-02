@@ -16,9 +16,6 @@ var manifestJSON string
 //go:embed html/mobile-sw.js
 var serviceWorkerJS string
 
-//go:embed html/mobile-remote.html
-var mobileRemoteHTML string
-
 // getLocalIP — 로컬 WiFi/LAN IP 감지 (192.168.x.x, 10.x.x.x, 172.16-31.x.x)
 // 실제 아웃바운드 라우팅에 쓰이는 인터페이스를 우선 사용 — 인터페이스 열거 순서(net.Interfaces)에만
 // 의존하면 카메라 등 전용 장비용 고정 IP 유선 어댑터를 라우팅 우선순위와 무관하게 먼저 골라버려,
@@ -68,14 +65,6 @@ func getLocalIP() string {
 		}
 	}
 	return "localhost"
-}
-
-// MobileRemoteHandler — GET /mobile
-// 모바일 PWA 리모컨 HTML 서빙
-func MobileRemoteHandler(w http.ResponseWriter, r *http.Request) {
-	w.Header().Set("Content-Type", "text/html; charset=utf-8")
-	w.Header().Set("Cache-Control", "no-store")
-	w.Write([]byte(mobileRemoteHTML))
 }
 
 // MobileManifestHandler — GET /mobile/manifest.json

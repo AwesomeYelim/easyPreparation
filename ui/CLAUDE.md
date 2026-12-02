@@ -40,7 +40,7 @@ ProShell (CSS Grid: 48px | seqPanel | 1fr | inspPanel  ×  44px | 1fr | 90px)
 | `app/components/ProTimeline.tsx` | 씬 타임라인 — 타이머(초 단위), 드래그 리사이즈, 자동 진행 |
 | `app/components/ProSequencePanel.tsx` | 예배 순서 목록 + OBS 방송 제어 |
 | `app/components/ProInspectorPanel.tsx` | 현재 씬 세부 정보 |
-| `app/components/pro/` | 재사용 서브컴포넌트 (SequenceItem, SequenceStatusBadge) |
+| `app/components/remote/MobileRemote.tsx` | 폰 리모컨 (/mobile) — 좁은 화면은 위아래, 넓은 화면은 좌우 배치 |
 
 ## 예배 순서 규칙
 

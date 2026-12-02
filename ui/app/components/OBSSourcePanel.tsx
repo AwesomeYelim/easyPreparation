@@ -800,7 +800,7 @@ export default function OBSSourcePanel({ open, onClose, inline = false }: OBSSou
                         onClick={() => { setSetupDone(false); setSetupResult(null); }}
                         className="px-3 py-2 bg-white/10 border-none rounded-md text-[#aaa] text-xs cursor-pointer hover:bg-white/20 transition-colors"
                       >
-                        재설정
+                        다시 설정하기
                       </button>
                     )}
                   </div>
@@ -885,7 +885,7 @@ export default function OBSSourcePanel({ open, onClose, inline = false }: OBSSou
             <div className="text-[#888] text-center py-10">
               OBS가 연결되지 않았습니다.
               <br />
-              <span className="text-xs text-[#666]">설정 탭에서 WebSocket 연결 정보를 입력하세요.</span>
+              <span className="text-xs text-[#666]">초기 설정 탭에서 WebSocket 연결 정보를 입력하세요.</span>
             </div>
           ) : tab === "logo" ? (
             /* ===== Logo Tab ===== */
