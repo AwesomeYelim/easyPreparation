@@ -77,6 +77,12 @@ func putWorshipOrder(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	// 빈 순서는 저장하지 않는다 — 화면이 순서를 불러오기 전에 저장이 눌리면 저장본이 통째로 비워진다
+	if len(body.Items) == 0 {
+		httpx.Error(w, http.StatusBadRequest, "Empty worship order")
+		return
+	}
+
 	execPath := path.ExecutePath("easyPreparation")
 	filePath := filepath.Join(execPath, "config", body.Type+".json")
 

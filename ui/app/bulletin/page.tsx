@@ -106,6 +106,15 @@ export default function Bulletin() {
         setWsMessage("Success !!");
         setWsLogs([]);
         setLoading(false);
+      } else if (message.type === "progress" && message.code === -1 && processingRef.current) {
+        // 생성 실패 — 서버는 "done" 을 보내지 않으므로 여기서 풀어 주지 않으면 버튼이 계속 잠긴다
+        processingRef.current = false;
+        msgQueueRef.current = [];
+        if (timerRef.current) { clearInterval(timerRef.current); timerRef.current = null; }
+        setWsMessage("");
+        setWsLogs([]);
+        setLoading(false);
+        toast.error(message.message || "PDF 생성에 실패했습니다.");
       } else if (!ignored.has(message.type)) {
         enqueueMsg(message.message || "");
       }
@@ -188,6 +197,11 @@ export default function Bulletin() {
   };
 
   const sendDataToGoServer = async () => {
+    // 빈 순서로 저장하면 서버 저장본(config)이 비워진다 — 저장 전에 막는다
+    if (processSelectedInfo(selectedInfo).length === 0) {
+      toast.error("예배 순서가 비어 있습니다. 먼저 순서를 불러오세요.");
+      return;
+    }
     try {
       setLoading(true);
       setCurrentPdfType("presentation");
@@ -213,6 +227,7 @@ export default function Bulletin() {
     } catch (error) {
       console.error("서버 전송 중 오류 발생:", error);
       toast.error("서버 전송 실패");
+      processingRef.current = false;
       setLoading(false);
     }
   };

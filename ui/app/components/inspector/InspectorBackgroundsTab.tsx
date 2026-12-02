@@ -95,6 +95,12 @@ export default function InspectorBackgroundsTab({ baseUrl }: Props) {
     if (!file) return;
     try {
       const res = await apiClient.uploadVideoBg(file);
+      // 서버가 거절해도(요금제 제한·용량 초과 등) 예외가 나지 않는다 — 파일명이 없으면 실패다
+      if (!res?.filename) {
+        showToast(res?.error || "업로드 실패");
+        e.target.value = "";
+        return;
+      }
       const newList = await apiClient.listVideoBg();
       setVideoBgList(newList);
       await saveDisplayBg({ globalVideoBg: res.filename, globalImageBgDisabled: false });

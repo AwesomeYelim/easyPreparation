@@ -80,6 +80,8 @@ export default function OBSSourcePanel({ open, onClose, inline = false }: OBSSou
   const [connectLoading, setConnectLoading] = useState(false);
   const [autoConfigLoading, setAutoConfigLoading] = useState(false);
   const [autoConfigConfirm, setAutoConfigConfirm] = useState(false);
+  const [removeTarget, setRemoveTarget] = useState<OBSSourceItem | null>(null);
+  const hostLoaded = useRef(false);
 
   const [busy, setBusy] = useState(false);
   const [setupLoading, setSetupLoading] = useState(false);
@@ -109,6 +111,15 @@ export default function OBSSourcePanel({ open, onClose, inline = false }: OBSSou
       // 연결 상태는 feature gate 없는 /obs/status로 확인
       const status = await apiClient.obsGetStatus();
       setConnected(status.connected);
+      // 저장된 연결 주소를 폼에 한 번 채운다 — 기본값(localhost:4455)으로 "재연결" 해서 저장값을 덮지 않게
+      if (status.host && !hostLoaded.current) {
+        hostLoaded.current = true;
+        const i = status.host.lastIndexOf(":");
+        if (i > 0) {
+          setObsIP(status.host.slice(0, i));
+          setObsPort(Number(status.host.slice(i + 1)) || 4455);
+        }
+      }
       if (status.currentScene && !selectedScene) {
         setSelectedScene(status.currentScene);
       }
@@ -487,6 +498,18 @@ export default function OBSSourcePanel({ open, onClose, inline = false }: OBSSou
           </select>
         </div>
       )}
+      <ConfirmModal
+        open={removeTarget !== null}
+        message={`"${removeTarget?.sourceName ?? ""}" 소스를 OBS 의 모든 씬에서 삭제할까요?`}
+        confirmLabel="삭제"
+        danger
+        onConfirm={() => {
+          const item = removeTarget;
+          setRemoveTarget(null);
+          if (item) handleRemove(item);
+        }}
+        onCancel={() => setRemoveTarget(null)}
+      />
     </>
   );
 
@@ -692,7 +715,7 @@ export default function OBSSourcePanel({ open, onClose, inline = false }: OBSSou
                     type="password"
                     value={obsPassword}
                     onChange={(e) => setObsPassword(e.target.value)}
-                    placeholder="WebSocket 비밀번호"
+                    placeholder="비워 두면 저장된 비밀번호 사용"
                   />
                 </div>
                 <div className="flex gap-2 items-center">
@@ -923,10 +946,15 @@ export default function OBSSourcePanel({ open, onClose, inline = false }: OBSSou
                   {POSITIONS.map((p) => (
                     <button
                       key={p.key}
-                      onClick={() => {
+                      onClick={async () => {
                         setLogoPosition(p.key);
                         if (logoApplied && selectedScene) {
-                          apiClient.applyOBSLogo(selectedScene, p.key, LOGO_SCALE);
+                          try {
+                            const res = await apiClient.applyOBSLogo(selectedScene, p.key, LOGO_SCALE);
+                            if (!res.ok) showToast(res.error || "로고 위치 변경 실패");
+                          } catch {
+                            showToast("로고 위치 변경 실패");
+                          }
                         }
                       }}
                       className={`flex-1 py-2 rounded-md text-xs cursor-pointer transition-all ${
@@ -1060,7 +1088,7 @@ export default function OBSSourcePanel({ open, onClose, inline = false }: OBSSou
                         key={item.sceneItemId}
                         item={item}
                         onToggle={() => handleToggle(item)}
-                        onRemove={() => handleRemove(item)}
+                        onRemove={() => setRemoveTarget(item)}
                       />
                     ))}
                 </div>

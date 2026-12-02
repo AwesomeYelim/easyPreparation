@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { useAuth } from "@/lib/LocalAuthContext";
+import { apiClient } from "@/lib/apiClient";
 
 // Step indicator
 function StepDot({ index, current }: { index: number; current: number }) {
@@ -60,25 +61,13 @@ export default function SetupWizard() {
     setObsError(null);
     setObsConnecting(true);
     try {
-      const res = await fetch("/api/obs/auto-configure", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          host: obsHost,
-          port: Number(obsPort),
-          password: obsPassword,
-        }),
-      });
-      if (!res.ok) {
-        const text = await res.text().catch(() => `오류 ${res.status}`);
-        let msg = text;
-        try {
-          const j = JSON.parse(text);
-          if (j.error) msg = j.error;
-        } catch {
-          // ignore
-        }
-        setObsError(msg);
+      // 입력한 주소로 연결만 해 본다 (OBS 를 재시작하지 않는다)
+      const res = await apiClient.obsConnect(obsHost.trim() || "localhost", Number(obsPort) || 4455, obsPassword);
+      if (!res.connected) {
+        setObsError(
+          (res as { error?: string }).error ||
+            "연결하지 못했습니다. OBS 가 켜져 있는지, 도구 > WebSocket 서버 설정이 켜져 있는지 확인해주세요. 나중에 Studio > OBS 탭의 '자동 설정'으로도 할 수 있습니다.",
+        );
         return;
       }
       setStep(2);

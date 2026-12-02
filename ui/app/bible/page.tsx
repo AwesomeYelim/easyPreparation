@@ -285,16 +285,19 @@ export default function BiblePage() {
     try {
       setDisplayPanelOpen(true);
       openDisplayWindow();
-      await apiClient.appendToDisplay([{
+      const res = await apiClient.appendToDisplay([{
         title: "성경",
         info: "b_edit",
         obj,
         versionId,
       }], "bible");
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      toast.success("프로젝터 순서에 추가했습니다.");
     } catch (e) {
       console.error("Display 전송 에러:", e);
+      toast.error("프로젝터로 보내지 못했습니다.");
     }
-  }, [selectedBook, selectedChapter, selectedVerses, groupRanges, setDisplayPanelOpen]);
+  }, [selectedBook, selectedChapter, selectedVerses, groupRanges, setDisplayPanelOpen, versionId]);
 
   const otBooks = books.filter((b) => b.book_order <= 39);
   const ntBooks = books.filter((b) => b.book_order > 39);

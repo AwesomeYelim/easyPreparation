@@ -8,6 +8,8 @@ import { useWS } from "@/components/WebSocketProvider";
 import FeatureGate from "@/components/FeatureGate";
 import MaterialAddButton from "@/components/MaterialAddButton";
 import { useDisplaySession } from "@/lib/useDisplaySession";
+import ConfirmModal from "@/components/ConfirmModal";
+import toast from "react-hot-toast";
 
 
 type ProSequencePanelProps = {
@@ -29,8 +31,10 @@ export default function ProSequencePanel({ standalone = false }: ProSequencePane
   const session = useDisplaySession({ pollMs: 5000, onOrder: () => setExpandedItems(new Set()) });
   const {
     items, setItems, idx, subIdx: subPageIdx, timerOn: timerEnabled,
-    obsStatus, streamStatus, schedCountdown, schedNotice, loadingMsg, pageVisible,
+    obsStatus, streamStatus, streamBusy, schedCountdown, schedNotice, loadingMsg, pageVisible,
   } = session;
+  // 되돌릴 수 없는 조작(항목 삭제·방송 시작/종료)은 한 번 묻는다
+  const [confirm, setConfirm] = useState<{ message: string; label: string; run: () => void } | null>(null);
   const includeThumbnail = useRecoilValue(includeThumbnailOnStreamState);
   const includeTitle = useRecoilValue(includeTitleOnStreamState);
   const [viewMode, setViewMode] = useState<"list" | "grid">("list");
@@ -84,8 +88,17 @@ export default function ProSequencePanel({ standalone = false }: ProSequencePane
   }, [jump, setInspectorTab, standalone]);
 
   const handleRemove = useCallback((index: number) => {
-    apiClient.removeFromDisplay(index);
-  }, []);
+    const title = items[index]?.title || "이 항목";
+    setConfirm({
+      message: `"${title}" 을(를) 프로젝터 순서에서 지울까요? 되돌릴 수 없습니다.`,
+      label: "삭제",
+      run: () => {
+        apiClient.removeFromDisplay(index)
+          .then((res) => { if (!res.ok) toast.error("삭제하지 못했습니다."); })
+          .catch(() => toast.error("삭제하지 못했습니다. 서버 연결을 확인하세요."));
+      },
+    });
+  }, [items]);
 
 
   // --- Camera mode toggle (live override) ---
@@ -96,15 +109,31 @@ export default function ProSequencePanel({ standalone = false }: ProSequencePane
   }, [cameraMode]);
 
   // --- Stream toggle ---
+  const runStream = useCallback((start: boolean, opts: { includeThumbnail?: boolean; includeTitle?: boolean; isTest?: boolean }) => {
+    setStream(start, opts)
+      .then((r) => { if (!r.ok) toast.error(`방송 ${start ? "시작" : "종료"} 실패: ${r.error || "알 수 없는 오류"}`); })
+      .catch(() => toast.error("서버에 연결하지 못했습니다."));
+  }, [setStream]);
+
   const handleStreamToggle = useCallback(() => {
-    setStream(!streamStatus.active, { includeThumbnail, includeTitle }).catch(() => {});
-  }, [setStream, streamStatus.active, includeThumbnail, includeTitle]);
+    if (streamBusy) return;
+    const start = !streamStatus.active;
+    setConfirm({
+      message: start ? "방송을 시작할까요?" : "방송을 종료할까요? 시청자 화면이 바로 끊깁니다.",
+      label: start ? "방송 시작" : "방송 종료",
+      run: () => runStream(start, { includeThumbnail, includeTitle }),
+    });
+  }, [runStream, streamBusy, streamStatus.active, includeThumbnail, includeTitle]);
 
   // --- 테스트 방송 (썸네일 없이, 제목 "TEST ...") ---
   const handleTestStream = useCallback(() => {
-    if (streamStatus.active) return;
-    setStream(true, { includeThumbnail: false, isTest: true }).catch(() => {});
-  }, [setStream, streamStatus.active]);
+    if (streamStatus.active || streamBusy) return;
+    setConfirm({
+      message: "'TEST' 제목으로 테스트 방송을 시작할까요?",
+      label: "테스트 방송",
+      run: () => runStream(true, { includeThumbnail: false, isTest: true }),
+    });
+  }, [runStream, streamBusy, streamStatus.active]);
 
   // --- Drag & drop ---
   const clearDragHighlight = useCallback(() => {
@@ -344,8 +373,9 @@ export default function ProSequencePanel({ standalone = false }: ProSequencePane
                   : "bg-red-600 text-white hover:bg-red-700"
               }`}
               onClick={handleStreamToggle}
+              disabled={streamBusy}
             >
-              {streamStatus.active ? "방송 종료" : "방송 시작"}
+              {streamBusy ? "처리 중..." : streamStatus.active ? "방송 종료" : "방송 시작"}
             </button>
           </FeatureGate>
         </div>
@@ -759,6 +789,14 @@ export default function ProSequencePanel({ standalone = false }: ProSequencePane
         })}
       </div>
       )}
+      <ConfirmModal
+        open={confirm !== null}
+        message={confirm?.message ?? ""}
+        confirmLabel={confirm?.label}
+        danger
+        onConfirm={() => { const c = confirm; setConfirm(null); c?.run(); }}
+        onCancel={() => setConfirm(null)}
+      />
     </div>
   );
 }

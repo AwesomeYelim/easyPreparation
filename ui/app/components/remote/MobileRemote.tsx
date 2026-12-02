@@ -129,7 +129,7 @@ export default function MobileRemote() {
     try {
       const r = await session.setStream(start);
       if (start) showToast(r.ok ? "방송이 시작되었습니다" : "방송 시작 실패: " + (r.error || "알 수 없는 오류"));
-      else showToast("방송이 종료되었습니다");
+      else showToast(r.ok ? "방송이 종료되었습니다" : "방송 종료 실패: " + (r.error || "알 수 없는 오류"));
     } catch {
       showToast("연결 오류");
     }
@@ -263,11 +263,13 @@ export default function MobileRemote() {
         </span>
       </header>
 
-      {/* 위쪽 고정: 미리보기(작게) + 빠른 제어(LIVE 등) + 순서 머리 — 목록만 스크롤된다 */}
+      {/* 폰(좁은 화면): 위에 미리보기, 아래에 목록. 태블릿·PC(md 이상): 왼쪽 미리보기, 오른쪽 목록 */}
+      <div className="flex-1 min-h-0 flex flex-col md:flex-row">
+      {/* 미리보기 + 빠른 제어(LIVE 등) + 순서 머리 — 목록만 스크롤된다 */}
       {tab === "sequence" && (
-        <div className="flex-shrink-0 px-4 pb-2" style={{ background: C.surface }} data-testid="m-top">
+        <div className="flex-shrink-0 px-4 pb-2 md:w-[55%]" style={{ background: C.surface }} data-testid="m-top">
           <div className="flex gap-2 items-stretch">
-            <div className="flex-1 min-w-0" style={{ maxWidth: "calc(30dvh * 16 / 9)" }}><DisplayPreview offline={!isOpen} /></div>
+            <div className="flex-1 min-w-0" style={{ maxWidth: "calc(50dvh * 16 / 9)" }}><DisplayPreview offline={!isOpen} /></div>
             <div className="flex flex-col gap-1.5 w-[96px] flex-shrink-0">
               <QuickBtn icon="monitor" fill label="Stage" onClick={() => window.open(`${DISPLAY_ORIGIN}/display`, "_blank")} />
               <QuickBtn
@@ -313,6 +315,7 @@ export default function MobileRemote() {
         </div>
       )}
 
+      <div className="flex-1 min-h-0 min-w-0 flex flex-col">
       {/* 스크롤 영역 (순서 목록 / 설정) */}
       <div ref={scrollRef} className="flex-1 overflow-y-auto min-h-0 pt-1">
         {tab === "sequence" ? (
@@ -437,6 +440,8 @@ export default function MobileRemote() {
           </button>
         </div>
       )}
+      </div>
+      </div>
 
       {/* 하단 탭 */}
       <nav className="flex-shrink-0 border-t" style={{ borderColor: C.outlineVariant, background: "#fff", paddingBottom: "env(safe-area-inset-bottom)" }}>

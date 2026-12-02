@@ -5,6 +5,7 @@ import { useSetRecoilState } from "recoil";
 import { displayPanelOpenState } from "@/recoilState";
 import { apiClient, openDisplayWindow } from "@/lib/apiClient";
 import { Hymn } from "@/types";
+import toast from "react-hot-toast";
 
 export default function HymnSearch() {
   const [query, setQuery] = useState("");
@@ -45,23 +46,26 @@ export default function HymnSearch() {
 
   const handleSendToDisplay = useCallback(async () => {
     if (!selected) return;
-    // 중복 방지 후 picked 리스트에 즉시 추가
-    setPickedHymns((prev) => {
-      if (prev.some((h) => h.number === selected.number && h.hymnbook === selected.hymnbook)) return prev;
-      return [...prev, selected];
-    });
     try {
       setDisplayPanelOpen(true);
       openDisplayWindow();
-      await apiClient.appendToDisplay([
+      const res = await apiClient.appendToDisplay([
         {
           title: "찬송",
           info: "c_edit",
           obj: `${selected.number}장`,
         },
       ], "lyrics");
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      // 보낸 게 확인된 뒤에만 전송 목록에 올린다 (중복 방지)
+      setPickedHymns((prev) => {
+        if (prev.some((h) => h.number === selected.number && h.hymnbook === selected.hymnbook)) return prev;
+        return [...prev, selected];
+      });
+      toast.success("프로젝터 순서에 추가했습니다.");
     } catch (e) {
       console.error("Display 전송 에러:", e);
+      toast.error("프로젝터로 보내지 못했습니다.");
     }
   }, [selected, setDisplayPanelOpen]);
 

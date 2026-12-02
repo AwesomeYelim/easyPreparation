@@ -120,6 +120,34 @@ func TestSmokeWorshipOrderRoundtrip(t *testing.T) {
 	t.Log("worship-order roundtrip OK")
 }
 
+// 빈 순서 저장은 거절하고 기존 파일을 그대로 둔다 (2026-12-02 저장본이 비워진 사고 재발 방지)
+func TestWorshipOrderRejectsEmpty(t *testing.T) {
+	seed := []byte(`{"type":"main_worship","items":[{"title":"찬송","info":"c_edit"}]}`)
+	seedW := httptest.NewRecorder()
+	WorshipOrderHandler(seedW, httptest.NewRequest(http.MethodPut, "/api/worship-order", bytes.NewReader(seed)))
+	if seedW.Code != http.StatusOK {
+		t.Fatalf("seed PUT failed: status %d", seedW.Code)
+	}
+
+	for _, body := range []string{`{"type":"main_worship","items":[]}`, `{"type":"main_worship"}`} {
+		w := httptest.NewRecorder()
+		WorshipOrderHandler(w, httptest.NewRequest(http.MethodPut, "/api/worship-order", bytes.NewReader([]byte(body))))
+		if w.Code != http.StatusBadRequest {
+			t.Fatalf("empty PUT %s: want 400, got %d", body, w.Code)
+		}
+	}
+
+	getW := httptest.NewRecorder()
+	WorshipOrderHandler(getW, httptest.NewRequest(http.MethodGet, "/api/worship-order?type=main_worship", nil))
+	var items []map[string]interface{}
+	if err := json.NewDecoder(getW.Body).Decode(&items); err != nil {
+		t.Fatalf("GET JSON decode error: %v", err)
+	}
+	if len(items) != 1 {
+		t.Fatalf("saved order changed by empty PUT: got %d items, want 1", len(items))
+	}
+}
+
 // ---------- 3. Display 상태 ----------
 
 func TestSmokeDisplayStatus(t *testing.T) {

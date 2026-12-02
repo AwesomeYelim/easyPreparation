@@ -39,6 +39,7 @@ type Config struct {
 type Status struct {
 	Connected    bool   `json:"connected"`
 	CurrentScene string `json:"currentScene"`
+	Host         string `json:"host,omitempty"` // 저장된 연결 주소 (host:port) — 연결 폼에 채워 넣는 용도
 }
 
 // StreamStatus — OBS 스트리밍 상태
@@ -364,6 +365,7 @@ func (m *Manager) GetStatus() Status {
 	return Status{
 		Connected:    m.connected,
 		CurrentScene: m.currentScene,
+		Host:         m.config.Host,
 	}
 }
 
@@ -786,8 +788,12 @@ func (m *Manager) SyncStreamSettingsKeepBroadcastID(server, key string) error {
 // Connect — 연결 설정 업데이트 + 재연결 (config 파일 저장 포함)
 func (m *Manager) Connect(host, password, configPath string) {
 	m.mu.Lock()
+	// 같은 주소로 다시 연결하면서 비밀번호 칸을 비워 두면 저장된 비밀번호를 그대로 쓴다.
+	// (연결 폼은 저장된 비밀번호를 보여 주지 않는다 — 빈 값으로 덮어쓰면 "재연결" 한 번에 비밀번호가 지워진다)
+	if password != "" || host != m.config.Host {
+		m.config.Password = password
+	}
 	m.config.Host = host
-	m.config.Password = password
 	m.enabled = true
 	if m.client != nil {
 		_ = m.client.Disconnect()

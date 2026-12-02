@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useEffect } from "react";
+import ConfirmModal from "@/components/ConfirmModal";
 import toast from "react-hot-toast";
 import { apiClient } from "@/lib/apiClient";
 import { YouTubeStatus } from "@/types";
@@ -41,6 +42,8 @@ export default function YouTubePanel({ open, onClose }: YouTubePanelProps) {
     }, 2000);
     setTimeout(() => clearInterval(check), 120000);
   };
+
+  const [setupConfirm, setSetupConfirm] = useState(false);
 
   const handleSetupOBS = async () => {
     setSettingUp(true);
@@ -108,15 +111,22 @@ export default function YouTubePanel({ open, onClose }: YouTubePanelProps) {
                 <div className="h-px bg-[#e5e7eb]" />
                 <div className="text-xs font-semibold text-[#374151]">OBS 스트리밍 설정</div>
                 <p className="text-xs text-[#6b7280] m-0">
-                  YouTube 스트림 키를 자동으로 가져와 OBS에 세팅합니다.
+                  YouTube 에 방송을 새로 만들고, 그 스트림 키를 OBS 에 세팅합니다. 누를 때마다 방송이 하나씩 생깁니다.
                 </p>
                 <button
                   className="self-start px-5 py-2 text-xs font-semibold bg-[#059669] text-white border-none rounded-lg cursor-pointer hover:bg-[#047857] disabled:opacity-60 disabled:cursor-default transition-colors"
-                  onClick={handleSetupOBS}
+                  onClick={() => setSetupConfirm(true)}
                   disabled={settingUp}
                 >
-                  {settingUp ? "설정 중..." : "OBS 스트림 자동 세팅"}
+                  {settingUp ? "설정 중..." : "방송 새로 만들고 OBS 세팅"}
                 </button>
+                <ConfirmModal
+                  open={setupConfirm}
+                  message="YouTube 에 방송을 새로 만들고 OBS 에 세팅할까요?"
+                  confirmLabel="만들기"
+                  onConfirm={() => { setSetupConfirm(false); handleSetupOBS(); }}
+                  onCancel={() => setSetupConfirm(false)}
+                />
 
               </>
             )}

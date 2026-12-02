@@ -186,7 +186,8 @@ export function useDisplaySession({ pollMs = 5000, onOrder, onIdxChange }: Optio
       setStreamBusy(true);
       try {
         const data: any = await apiClient.streamControl(start ? "start" : "stop", opts?.includeThumbnail, opts?.isTest, opts?.includeTitle);
-        const ok = start ? !!(data?.ok || data?.active) : true;
+        // 종료도 서버 응답을 본다 — OBS 가 종료를 거부하면 {ok:false,error} 가 온다
+        const ok = start ? !!(data?.ok || data?.active) : !!data?.ok;
         if (ok) setStreamStatus((s) => ({ ...s, active: start }));
         return { ok, error: data?.error as string | undefined };
       } finally {

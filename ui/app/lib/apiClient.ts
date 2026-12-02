@@ -554,7 +554,7 @@ export const apiClient = {
     }).then(toJSON) as Promise<OBSInitialSetupResult>,
 
   obsGetStatus: () =>
-    fetch(`${BASE_URL}/api/obs/status`).then(toJSON) as Promise<{ connected: boolean; currentScene?: string }>,
+    fetch(`${BASE_URL}/api/obs/status`).then(toJSON) as Promise<{ connected: boolean; currentScene?: string; host?: string }>,
 
   obsConnect: (ip: string, port: number, password: string) =>
     fetch(`${BASE_URL}/api/obs/connect`, {
