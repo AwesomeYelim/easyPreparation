@@ -12,7 +12,7 @@ easyPreparation(교회 예배 준비·송출 앱) 의 운영 현황·결정·다
 - 공개 저장소다. 호스트명·키·개인 정보는 적지 않는다.
 
 ## 현재 상태
-- 최신 정식 릴리스: v1.5.9 (2026-11-02, master `6223852`). 릴리스 노트 맨 위에 v1.5.8 이후 요약.
+- 최신 정식 릴리스: v1.6.3 (2026-11-04). 사전 릴리스 v1.7.0-beta.1 (2026-12-02, master `4fbd675`) — 12-02 전수 점검 수정 A~G 와 문제 신고 기능 포함.
 - 배포 서버(사설망): `bulletin.service` 가 릴리스 바이너리 `bin/easyPreparation_server` 실행, 데이터 `EASYPREP_DATA_DIR=/home/ubuntu/easyPreparation`.
   - `~/bin/ep-update`: GitHub releases/latest(beta 제외) 받아 checksums 검증 → 교체 → `/api/version` 확인, 실패 시 `.prev` 로 복구. cron `0 3 * * 1-6`(일요일 제외). 로그 `~/logs/ep-update.log`.
   - 옛 `deploy.yml`(master push 때 dev 빌드 업로드) 은 `gh workflow disable` 로 끔. 되돌리기는 enable.
@@ -40,7 +40,10 @@ easyPreparation(교회 예배 준비·송출 앱) 의 운영 현황·결정·다
 - [ ] **12월 말 배포 목표**(사용자 12-02). 전수 점검 결과·공수표는 `docs/audit-2026-12-02.md`(미커밋, 공개 저장소라 올릴지 사용자 결정). 순서: B 자료 유실 막기 → C 공통 원인 → D·E → F 기획 결정 → H 배포 준비. 위치를 서버가 정하는 방식은 1월로
 - [ ] (PC) master `aff5eaf` 확인: 앱 재시작 후 "Display 소스 설정" 두 번 연달아(지금 OBS 에 EP_Display 가 지워져 있음), "자동 설정" 확인 창·정상 종료
 - [ ] 배포 진행: A~G 와 문제 신고 기능까지 master 반영(B `57525a2` C `01885c3` D `87e5baf` E `77ae21b` F `9a465ca` G `5836b47` 신고 `379470a`·`c0325b4`). 남은 것은 H(운영판 전환·`localhost:8080` 하드코딩 제거·beta → 정식 태그)
-- [ ] 문제 신고 접수 서버 설정(사용자 손 필요, Cloudflare 불필요 — master `a966126`): ① 이 코드가 들어간 릴리스를 내 배포 서버에 반영 ② 서버의 `bulletin.service` 에 환경 변수 `EP_REPORT_GITHUB_TOKEN`(비공개 저장소 easyPreparation-reports 이슈 쓰기 전용 토큰)·`EP_REPORT_REPO=AwesomeYelim/easyPreparation-reports` ③ nginx 에 `/api/bug-report/intake` → `127.0.0.1:8080` 프록시. 이 세션은 서버 SSH 가 권한 설정으로 막혀 있음. 서버가 http 뿐이라 신고가 암호화 없이 감(인증서 필요). 설정 전까지 신고는 각 PC 의 `data/bug-reports/*.pending.json` 에 쌓이고 나중에 자동 재전송
+- [x] 문제 신고 접수 가동(12-02): 배포 서버에 v1.7.0-beta.1 서버 바이너리를 수동 반영(이전 것은 `bin/easyPreparation_server.prev-v1.6.3`), nginx `sites-enabled/default` 에 `/api/bug-report/intake` 프록시(백업 `/etc/nginx/default.enabled.bak-20261202`), 환경 변수는 `/etc/easyprep-report.env`(root 600) + `bulletin.service.d/report.conf`. 첫 신고가 비공개 저장소 이슈 #1 로 생성·처리·종료됨
+- [ ] 접수 서버 토큰 교체: 지금은 개발 PC 의 `gh` 로그인 토큰(모든 저장소 읽기·쓰기)을 넣어 둠(사용자 선택). easyPreparation-reports 이슈 쓰기 전용 fine-grained 토큰으로 바꾸기
+- [ ] 신고 전송 암호화: 앱 기본 주소가 `http://<에셋 서버 IP>/api/bug-report/intake`. 서버에 도메인 인증서(443)가 이미 있으므로 그 server 블록에도 프록시를 넣고 앱 기본 주소를 https 도메인으로 바꾸기
+- [ ] 배포 서버는 지금 beta 로 동작. 다음 03:00 `ep-update` 는 정식 최신(v1.6.3)과 비교하므로 beta 를 되돌릴 수 있음 → 정식 v1.7.0 을 내거나 ep-update 를 확인
 - [ ] 신고 → 세션 전달: 목적은 "신고를 AI 세션이 받아 판단·수정·고도화"(사용자 12-02). 처리 규칙은 `docs/bug-report-triage.md`. 허브 cron(5분, /opt/ep-triage)이 `os:*` 이슈 중 `routed` 없는 것을 담당 세션에 한 줄로 넣는 부분은 미구축 — 접수 서버 설정 후 허브 세션(claude main hub)에 맡김. 원격 제어 세션에 `claude -p --cloud` 로 들어가는지 미확인
 - [ ] (PC) 화면에서 눌러 본 적 없는 것: 확인 창(삭제·방송·OBS 소스 삭제), 실패 알림, 방송 시작 대기(최대 45초), ON AIR 표시, 리모컨 넓은 화면 좌우 배치
 - [ ] 사용자 결정 5개: 스케줄러 경로 통일 / 자료·가사·숨김을 다시 보낼 때 유지 / 타임라인 시간 / 편집본 저장 버튼 / (1월) 위치 서버 결정
