@@ -1,4 +1,4 @@
-# easyPreparation 운영·개발 허브 (2026-12-02 기준)
+# easyPreparation 운영·개발 허브 (2026-12-03 기준)
 
 easyPreparation(교회 예배 준비·송출 앱) 의 운영 현황·결정·다음 할 일. 여기엔 결론만.
 예배 영상 쇼츠 제작(autoshorts 스킬)은 이 저장소 일이 아니라서 2026-11-12 별도 저장소로 옮겼다. 유료화·수익 메모와 쇼츠 제작의 판단 이력은 life 저장소(`notes/finance/side-income.md`, `notes/side/autoshorts.md`)에 있다.
@@ -39,11 +39,12 @@ easyPreparation(교회 예배 준비·송출 앱) 의 운영 현황·결정·다
 - [ ] Display 싱크 나머지(조사 완료, 미착수): 서버 화면별 전송 줄(느린 화면이 전체를 막음 의심, 실측 필요) · 하트비트·재연결 5초 · 위치를 서버가 정하는 방식(`{idx,subPageIdx,seq}`, 화면 4종·앱·리모컨 변경이라 계획+/grill-me 먼저)
 - [ ] **12월 말 배포 목표**(사용자 12-02). 전수 점검 결과·공수표는 `docs/audit-2026-12-02.md`(미커밋, 공개 저장소라 올릴지 사용자 결정). 순서: B 자료 유실 막기 → C 공통 원인 → D·E → F 기획 결정 → H 배포 준비. 위치를 서버가 정하는 방식은 1월로
 - [ ] (PC) master `aff5eaf` 확인: 앱 재시작 후 "Display 소스 설정" 두 번 연달아(지금 OBS 에 EP_Display 가 지워져 있음), "자동 설정" 확인 창·정상 종료
-- [ ] 배포 진행: A~G 와 문제 신고 기능까지 master 반영(B `57525a2` C `01885c3` D `87e5baf` E `77ae21b` F `9a465ca` G `5836b47` 신고 `379470a`·`c0325b4`). 남은 것은 H(운영판 전환·`localhost:8080` 하드코딩 제거·beta → 정식 태그)
+- [ ] 배포 진행: A~G·문제 신고·주소 정리(`1a006cf`)까지 master 반영. 서버 포트는 8080 고정이라 서버 쪽 `localhost:8080` 은 그대로 둠. 남은 H: 교회 PC 운영판 전환(데이터 경로 지정), 설정 화면의 목사·홈페이지 등 항목, 토요일 리허설 뒤 정식 v1.7.0 태그
+- [x] 운영판(v1.7.0-beta.1 Windows 서버 바이너리)을 개발 PC 에서 데이터 사본으로 실행해 확인(12-03): 주보·찬송·성경·리모컨 화면과 `/display`(22개 항목, WS 연결) 정상, 페이지 오류 없음, 라이선스는 사본의 캐시로 pro. OBS·방송은 누르지 않음
 - [x] 문제 신고 접수 가동(12-02): 배포 서버에 v1.7.0-beta.1 서버 바이너리를 수동 반영(이전 것은 `bin/easyPreparation_server.prev-v1.6.3`), nginx `sites-enabled/default` 에 `/api/bug-report/intake` 프록시(백업 `/etc/nginx/default.enabled.bak-20261202`), 환경 변수는 `/etc/easyprep-report.env`(root 600) + `bulletin.service.d/report.conf`. 첫 신고가 비공개 저장소 이슈 #1 로 생성·처리·종료됨
 - [ ] 접수 서버 토큰 교체: 지금은 개발 PC 의 `gh` 로그인 토큰(모든 저장소 읽기·쓰기)을 넣어 둠(사용자 선택). easyPreparation-reports 이슈 쓰기 전용 fine-grained 토큰으로 바꾸기
 - [ ] 신고 전송 암호화: 앱 기본 주소가 `http://<에셋 서버 IP>/api/bug-report/intake`. 서버에 도메인 인증서(443)가 이미 있으므로 그 server 블록에도 프록시를 넣고 앱 기본 주소를 https 도메인으로 바꾸기
-- [ ] 배포 서버는 지금 beta 로 동작. 다음 03:00 `ep-update` 는 정식 최신(v1.6.3)과 비교하므로 beta 를 되돌릴 수 있음 → 정식 v1.7.0 을 내거나 ep-update 를 확인
+- [ ] 배포 서버는 지금 beta(v1.7.0-beta.1)로 동작. `ep-update` 는 정식 최신 태그가 `current.tag` 와 다를 때만 움직이므로 beta 를 되돌리지 않는다. 정식 v1.7.0 을 내면 다음 03:00 에 그걸로 바뀜
 - [ ] 신고 → 세션 전달: 목적은 "신고를 AI 세션이 받아 판단·수정·고도화"(사용자 12-02). 처리 규칙은 `docs/bug-report-triage.md`. 허브 cron(5분, /opt/ep-triage)이 `os:*` 이슈 중 `routed` 없는 것을 담당 세션에 한 줄로 넣는 부분은 미구축 — 접수 서버 설정 후 허브 세션(claude main hub)에 맡김. 원격 제어 세션에 `claude -p --cloud` 로 들어가는지 미확인
 - [ ] (PC) 화면에서 눌러 본 적 없는 것: 확인 창(삭제·방송·OBS 소스 삭제), 실패 알림, 방송 시작 대기(최대 45초), ON AIR 표시, 리모컨 넓은 화면 좌우 배치
 - [ ] 사용자 결정 5개: 스케줄러 경로 통일 / 자료·가사·숨김을 다시 보낼 때 유지 / 타임라인 시간 / 편집본 저장 버튼 / (1월) 위치 서버 결정
