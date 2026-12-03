@@ -159,8 +159,9 @@ func HandleTunnelStatus(w http.ResponseWriter, r *http.Request) {
 	url := GetTunnelURL()
 	w.Header().Set("Content-Type", "application/json")
 	json.NewEncoder(w).Encode(map[string]interface{}{
-		"running": tunnelState.running,
-		"url":     url,
+		"running":   tunnelState.running,
+		"url":       url,
+		"mobileUrl": mobileRemoteURL(r), // QR 과 같은 주소 (터널이 없으면 LAN IP)
 	})
 }
 

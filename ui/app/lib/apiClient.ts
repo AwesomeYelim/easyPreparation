@@ -49,6 +49,17 @@ async function okOrThrow(res: Response): Promise<Response> {
 
 type SongItem = { title: string; lyrics: string };
 
+/**
+ * Display 계열 화면(/display, /display/stage …)을 열거나 iframe 에 넣을 때 앞에 붙이는 주소.
+ * 개발 환경(:3000)은 Next 를 거치면 WebSocket 프록시가 안 돼 빈 화면이 되므로, 같은 호스트의 Go 서버(:8080)로 직접 연다.
+ * (localhost 로 고정하면 다른 기기에서 개발 서버를 열었을 때 그 기기 자신을 가리키게 된다)
+ * 운영 빌드에서는 빈 문자열 — 같은 주소의 상대 경로.
+ */
+export const DISPLAY_ORIGIN =
+  typeof window !== "undefined" && window.location.port === "3000"
+    ? `${window.location.protocol}//${window.location.hostname}:8080`
+    : "";
+
 /** Display 창 참조 — 이미 열려있으면 reload 방지 */
 let displayWindow: Window | null = null;
 let desktopDisplayOpened = false;
@@ -66,9 +77,7 @@ export async function openDisplayWindow(force = false) {
     displayWindow.focus();
     return;
   }
-  // 개발 환경(:3000)에서는 Next 를 거치면 WebSocket 프록시가 안 되므로 Go 서버(:8080)로 직접 연다
-  const displayOrigin = window.location.port === "3000" ? "http://localhost:8080" : BASE_URL;
-  displayWindow = window.open(`${displayOrigin}/display`, "display_window");
+  displayWindow = window.open(`${DISPLAY_ORIGIN || BASE_URL}/display`, "display_window");
 }
 
 // ── 순서 패널 분리/도킹 (데스크톱 앱 전용) ──

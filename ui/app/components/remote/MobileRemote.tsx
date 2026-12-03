@@ -11,6 +11,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useDisplaySession } from "@/lib/useDisplaySession";
+import { DISPLAY_ORIGIN } from "@/lib/apiClient";
 
 const C = {
   primary: "#002045",
@@ -38,13 +39,6 @@ function Icon({ name, fill = false, size = 22, className = "", style }: { name: 
     </span>
   );
 }
-
-// Display 는 Next.js(:3000)를 거치면 WebSocket 프록시가 안 돼 빈 화면이 된다
-// → 개발 환경에서는 같은 호스트의 Go 서버(:8080)로 직접 연결 (InspectorPreviewTab 과 같은 이유)
-const DISPLAY_ORIGIN =
-  typeof window !== "undefined" && window.location.port === "3000"
-    ? `${window.location.protocol}//${window.location.hostname}:8080`
-    : "";
 
 /** 1920×1080 Display 를 폭에 맞춰 축소해 보여 준다 */
 function DisplayPreview({ offline }: { offline: boolean }) {

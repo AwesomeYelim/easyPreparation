@@ -91,25 +91,26 @@ func MobileIconHandler(w http.ResponseWriter, r *http.Request) {
 </svg>`))
 }
 
+// mobileRemoteURL — 폰이 접속할 리모컨 주소. 터널 URL이 있으면 그걸, 없으면 이 PC의 LAN IP.
+// QR 이미지와 화면에 보여 주는 주소 글자가 같은 값을 쓴다.
+func mobileRemoteURL(r *http.Request) string {
+	if tunnelURL := GetTunnelURL(); tunnelURL != "" {
+		return tunnelURL + "/mobile"
+	}
+	// 실제 TCP 리스너 포트 추출 (Host 헤더 대신 LocalAddr 사용 — Wails WebView는 Host가 다름)
+	port := "8080"
+	if localAddr, ok := r.Context().Value(http.LocalAddrContextKey).(net.Addr); ok {
+		if _, p, err := net.SplitHostPort(localAddr.String()); err == nil && p != "" {
+			port = p
+		}
+	}
+	return fmt.Sprintf("http://%s:%s/mobile", getLocalIP(), port)
+}
+
 // MobileQRHandler — GET /mobile/qr.png
 // 터널 URL이 있으면 그걸 사용, 없으면 로컬 IP로 /mobile URL QR 생성
 func MobileQRHandler(w http.ResponseWriter, r *http.Request) {
-	var targetURL string
-
-	// 터널 URL 우선
-	if tunnelURL := GetTunnelURL(); tunnelURL != "" {
-		targetURL = tunnelURL + "/mobile"
-	} else {
-		ip := getLocalIP()
-		// 실제 TCP 리스너 포트 추출 (Host 헤더 대신 LocalAddr 사용 — Wails WebView는 Host가 다름)
-		port := "8080"
-		if localAddr, ok := r.Context().Value(http.LocalAddrContextKey).(net.Addr); ok {
-			if _, p, err := net.SplitHostPort(localAddr.String()); err == nil && p != "" {
-				port = p
-			}
-		}
-		targetURL = fmt.Sprintf("http://%s:%s/mobile", ip, port)
-	}
+	targetURL := mobileRemoteURL(r)
 
 	png, err := qrcode.Encode(targetURL, qrcode.Medium, 256)
 	if err != nil {

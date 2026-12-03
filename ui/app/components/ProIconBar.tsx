@@ -18,7 +18,8 @@ function QRPopover({ onClose }: { onClose: () => void }) {
   const ref = useRef<HTMLDivElement>(null);
   // 프로덕션 빌드는 env 가 비어 있으므로 접속 주소(origin)를 쓴다 — 빈 값이면 WS 가 상대경로("/ws")가 됨
   const BASE = process.env.NEXT_PUBLIC_API_BASE_URL || window.location.origin;
-  const localMobileUrl = BASE.replace(/:\d+$/, ":8080") + "/mobile";
+  // 폰이 접속할 주소 — 서버가 QR 과 같은 값(LAN IP 또는 터널)을 알려 준다. 받기 전에는 비워 둔다
+  const [localMobileUrl, setLocalMobileUrl] = useState("");
   const [tunnelUrl, setTunnelUrl] = useState<string | null>(null);
   const [qrKey, setQrKey] = useState(0); // QR 이미지 강제 리로드용
 
@@ -27,6 +28,7 @@ function QRPopover({ onClose }: { onClose: () => void }) {
     fetch(BASE.replace(/:\d+$/, ":8080") + "/api/tunnel/status")
       .then((r) => r.json())
       .then((d) => {
+        if (d.mobileUrl) setLocalMobileUrl(d.mobileUrl);
         if (d.url) {
           setTunnelUrl(d.url + "/mobile");
           setQrKey((k) => k + 1);

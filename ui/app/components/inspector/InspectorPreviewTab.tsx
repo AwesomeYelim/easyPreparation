@@ -1,13 +1,8 @@
 "use client";
 
 import { useState, useEffect, useRef } from "react";
+import { DISPLAY_ORIGIN } from "@/lib/apiClient";
 
-// Display iframe은 Next.js(:3000)를 거치면 WebSocket 프록시가 안 되므로
-// 개발 환경에서는 Go 서버(:8080)로 직접 연결
-const DISPLAY_ORIGIN =
-  typeof window !== "undefined" && window.location.port === "3000"
-    ? "http://localhost:8080"
-    : "";
 
 interface Props {
   bulletinPreview: { template: number | null; worshipType: string };
