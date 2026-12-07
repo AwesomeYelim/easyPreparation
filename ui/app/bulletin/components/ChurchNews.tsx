@@ -1,8 +1,7 @@
 import React, { useState } from "react";
 import { WorshipOrderItem } from "@/types";
-import { deleteNode, findNode, insertSiblingNode, rekeyChildren, replaceChildren } from "@/lib/treeUtils";
+import { deleteNode, findNode, insertSiblingNode, rekeyChildren, replaceChildren, updateNode } from "@/lib/treeUtils";
 import ConfirmModal from "@/components/ConfirmModal";
-import EditChildNews from "./EditChildNews";
 
 export interface ChurchNewsProps {
   handleValueChange: (key: string, { newObj, newLead }: { newObj: string; newLead?: string }) => void;
@@ -11,10 +10,16 @@ export interface ChurchNewsProps {
   setSelectedItems: React.Dispatch<React.SetStateAction<WorshipOrderItem[]>>;
 }
 
-const ChurchNews = ({ handleValueChange, selectedDetail, setSelectedDetail, setSelectedItems }: ChurchNewsProps) => {
-  const [selectedChild, setSelectedChild] = useState<WorshipOrderItem | null>(null);
-  const [expandedKeys, setExpandedKeys] = useState(new Set<string>());
-  const [addContent, setAddContent] = useState<WorshipOrderItem | null>(null);
+const NEW_TITLE = "새 소식";
+
+// 하위 항목이 있는 묶음의 key 를 모은다 (처음부터 펼쳐 두기 위해)
+const groupKeys = (items: WorshipOrderItem[] = []): string[] =>
+  items.flatMap((n) => (n.children ? [n.key, ...groupKeys(n.children)] : []));
+
+const ChurchNews = ({ selectedDetail, setSelectedDetail, setSelectedItems }: ChurchNewsProps) => {
+  // 지금 고치고 있는 항목 — 그 칩 바로 아래에 제목·내용 입력칸이 열린다
+  const [editKey, setEditKey] = useState<string | null>(null);
+  const [expandedKeys, setExpandedKeys] = useState(() => new Set<string>(groupKeys(selectedDetail?.children)));
   const [confirmDelete, setConfirmDelete] = useState<{ key: string; title: string } | null>(null);
   const [dragKey, setDragKey] = useState<string | null>(null);
   const [overKey, setOverKey] = useState<string | null>(null);
@@ -28,15 +33,17 @@ const ChurchNews = ({ handleValueChange, selectedDetail, setSelectedDetail, setS
         });
 
         setSelectedItems((prevItems) => deleteNode(prevItems, childKey));
+        setEditKey((k) => (k === childKey ? null : k));
         break;
       case "ADD":
         const keys = childKey.split(".");
         const lastKey = parseInt(keys[keys.length - 1], 10);
         const newKey = `${keys.slice(0, -1).join(".")}.${lastKey + 1}`;
 
+        // 폼을 거치지 않고 그 자리에 바로 만든 뒤 제목 칸을 연다
         const newChild: WorshipOrderItem = {
           key: newKey,
-          title: "",
+          title: NEW_TITLE,
           info: "c-edit",
           obj: "",
           children: [
@@ -49,27 +56,19 @@ const ChurchNews = ({ handleValueChange, selectedDetail, setSelectedDetail, setS
           ],
         };
 
-        setAddContent(newChild);
+        setSelectedDetail((prev) => {
+          if (!prev) return prev;
+          return { ...prev, children: insertSiblingNode(prev.children || [], newChild) };
+        });
+        setSelectedItems((prevItems) => insertSiblingNode(prevItems, newChild));
+        setEditKey(newKey);
     }
   };
 
-  const handleAddNewItem = (argAdd: WorshipOrderItem) => {
-    if (addContent) {
-      const updatedChild = {
-        ...addContent,
-        title: argAdd.title,
-        obj: argAdd.obj,
-      };
-
-      setSelectedDetail((prev) => {
-        if (!prev) return prev;
-        return { ...prev, children: insertSiblingNode(prev.children || [], updatedChild) };
-      });
-
-      setSelectedItems((prevItems) => insertSiblingNode(prevItems, updatedChild));
-
-      setAddContent(null);
-    }
+  // 제목·내용 고치기 — 화면에 보이는 항목과 전체 순서 양쪽에 같이 반영한다
+  const updateField = (key: string, patch: Partial<WorshipOrderItem>) => {
+    setSelectedDetail((prev) => (prev ? { ...prev, children: updateNode(prev.children || [], key, patch) } : prev));
+    setSelectedItems((prevItems) => updateNode(prevItems, key, patch));
   };
 
   // 끌어서 순서 바꾸기 — 같은 묶음(같은 부모) 안에서만 옮긴다. 옮긴 뒤 key 를 위치에 맞게 다시 매긴다
@@ -98,7 +97,7 @@ const ChurchNews = ({ handleValueChange, selectedDetail, setSelectedDetail, setS
         if (n.children && after[i].children) collect(n.children, after[i].children!);
       });
     collect(arr, rekeyed);
-    setSelectedChild((prev) => (prev && keyMap.has(prev.key) ? { ...prev, key: keyMap.get(prev.key)! } : prev));
+    setEditKey((k) => (k ? keyMap.get(k) ?? k : k));
     setExpandedKeys((prev) => new Set(Array.from(prev, (k) => keyMap.get(k) ?? k)));
 
     setSelectedDetail((prev) => {
@@ -139,7 +138,7 @@ const ChurchNews = ({ handleValueChange, selectedDetail, setSelectedDetail, setS
           {news.title !== "-" && (
             <span
               className="inline-flex items-center gap-1.5 rounded-lg cursor-pointer"
-              onClick={() => setSelectedChild(news)}
+              onClick={() => setEditKey((k) => (k === news.key ? null : news.key))}
               draggable
               onDragStart={(e) => { e.stopPropagation(); setDragKey(news.key); }}
               onDragOver={(e) => {
@@ -194,7 +193,11 @@ const ChurchNews = ({ handleValueChange, selectedDetail, setSelectedDetail, setS
           {i === newsList.length - 1 && (
             <span
               className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg cursor-pointer border border-dashed border-pro-border text-pro-text-muted text-sm ml-1"
-              style={{ backgroundColor: "transparent" }}>
+              style={{ backgroundColor: "transparent" }}
+              onClick={(e) => {
+                e.stopPropagation();
+                handleModifyChild("ADD", news.key);
+              }}>
               <button
                 className="w-4 h-4 flex items-center justify-center rounded-full bg-pro-elevated text-pro-text text-[10px] font-black hover:bg-pro-hover transition-colors"
                 onClick={(e) => {
@@ -205,6 +208,28 @@ const ChurchNews = ({ handleValueChange, selectedDetail, setSelectedDetail, setS
               </button>
               추가
             </span>
+          )}
+
+          {editKey === news.key && news.title !== "-" && (
+            <div className="news-editor flex flex-col gap-1.5 mt-2 mb-1 p-2.5 rounded-lg border border-pro-border bg-pro-elevated" onClick={(e) => e.stopPropagation()}>
+              <input
+                type="text"
+                autoFocus
+                value={news.title}
+                placeholder="제목"
+                onFocus={(e) => { if (e.target.value === NEW_TITLE) e.target.select(); }}
+                onChange={(e) => updateField(news.key, { title: e.target.value })}
+                // 제목이 비거나 "-" 이면 주보·화면에서 항목이 빠지므로 기본 제목으로 되돌린다
+                onBlur={(e) => { const t = e.target.value.trim(); if (!t || t === "-") updateField(news.key, { title: NEW_TITLE }); }}
+                className="w-full px-2.5 py-1.5 border border-pro-border rounded-md text-sm font-semibold bg-pro-surface text-pro-text focus:outline-none focus:border-electric-blue"
+              />
+              <textarea
+                value={news.obj}
+                placeholder="내용 (묶음 제목으로만 쓸 때는 비워 두세요)"
+                onChange={(e) => updateField(news.key, { obj: e.target.value })}
+                className="w-full px-2.5 py-1.5 border border-pro-border rounded-md text-sm bg-pro-surface text-pro-text resize-y min-h-[64px] focus:outline-none focus:border-electric-blue"
+              />
+            </div>
           )}
 
           {news.children && expandedKeys.has(news.key) && (
@@ -220,49 +245,6 @@ const ChurchNews = ({ handleValueChange, selectedDetail, setSelectedDetail, setS
       <div className="flex flex-col gap-3">
         {selectedDetail?.children && renderNewsList(selectedDetail.children)}
       </div>
-
-      {addContent && (
-        <div className="mt-4 bg-pro-elevated p-4 rounded-lg border border-pro-border flex flex-col gap-3">
-          <input
-            type="text"
-            placeholder="타이틀을 입력하세요"
-            value={addContent.title}
-            onChange={(e) =>
-              setAddContent((prev) => ({
-                ...prev!,
-                title: e.target.value,
-              }))
-            }
-            className="w-full px-3 py-2 border border-pro-border rounded-lg text-sm bg-pro-elevated text-pro-text focus:outline-none focus:border-electric-blue focus:ring-2 focus:ring-electric-blue/20 transition-all"
-          />
-          <input
-            placeholder="내용을 입력하세요"
-            value={addContent.obj}
-            onChange={(e) =>
-              setAddContent((prev) => ({
-                ...prev!,
-                obj: e.target.value,
-              }))
-            }
-            className="w-full px-3 py-2 border border-pro-border rounded-lg text-sm bg-pro-elevated text-pro-text focus:outline-none focus:border-electric-blue focus:ring-2 focus:ring-electric-blue/20 transition-all"
-          />
-          <button
-            onClick={() => handleAddNewItem(addContent)}
-            className="w-full bg-electric-blue text-white py-2 rounded-lg font-bold text-sm hover:bg-secondary transition-all active:scale-[0.98] shadow-electric-blue/20"
-          >
-            항목 추가
-          </button>
-        </div>
-      )}
-
-      {selectedChild && (
-        <EditChildNews
-          selectedDetail={selectedDetail}
-          selectedChild={selectedChild}
-          setSelectedChild={setSelectedChild}
-          handleValueChange={handleValueChange}
-        />
-      )}
 
       <ConfirmModal
         open={confirmDelete !== null}

@@ -46,6 +46,18 @@ export const replaceChildren = (
     return item;
   });
 
+// updateNode — key 가 일치하는 노드에 patch 를 덮어쓴다 (트리 어디에 있든 재귀 탐색)
+export const updateNode = (
+  items: WorshipOrderItem[],
+  key: string,
+  patch: Partial<WorshipOrderItem>
+): WorshipOrderItem[] =>
+  items.map((item) => {
+    if (item.key === key) return { ...item, ...patch };
+    if (item.children) return { ...item, children: updateNode(item.children, key, patch) };
+    return item;
+  });
+
 export const findNode = (items: WorshipOrderItem[] | undefined, key: string): WorshipOrderItem | null => {
   if (!items) return null;
   for (const item of items) {
