@@ -15,6 +15,8 @@ interface YouTubePanelProps {
 export default function YouTubePanel({ open, onClose }: YouTubePanelProps) {
   const [ytStatus, setYtStatus] = useState<YouTubeStatus | null>(null);
   const [settingUp, setSettingUp] = useState(false);
+  // 훅은 아래의 `if (!open) return null` 보다 위에 둔다 (열릴 때 훅 개수가 달라지면 화면이 죽는다)
+  const [setupConfirm, setSetupConfirm] = useState(false);
 
   useEffect(() => {
     if (!open) return;
@@ -42,8 +44,6 @@ export default function YouTubePanel({ open, onClose }: YouTubePanelProps) {
     }, 2000);
     setTimeout(() => clearInterval(check), 120000);
   };
-
-  const [setupConfirm, setSetupConfirm] = useState(false);
 
   const handleSetupOBS = async () => {
     setSettingUp(true);
