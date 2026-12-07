@@ -700,7 +700,7 @@ function _doRenderItem(item, pageIdx, slide) {
     // bgImage는 이미 위에서 CSS background로 설정됨 — 가운데에 성경 참조 텍스트만 표시
     if (page === '__title__') {
       slide.innerHTML = header +
-        '<div class="bible-title-ref">' + esc(obj && obj !== '-' ? obj : title) + '</div>' +
+        '<div class="bible-title-ref">' + esc(obj && obj !== '-' ? bibleRefText(obj, true) : title) + '</div>' +
         footer;
       return;
     }
@@ -717,7 +717,7 @@ function _doRenderItem(item, pageIdx, slide) {
     }
     const bibleHeader =
       '<div class="label">' + esc(lead) + '</div>' +
-      '<div class="order-title">' + esc(obj && obj !== '-' ? obj : title) + '</div>';
+      '<div class="order-title">' + esc(obj && obj !== '-' ? bibleRefText(obj, false) : title) + '</div>';
     slide.innerHTML = bibleHeader +
       '<div class="bible-contents">' + esc(page || contents) + '</div>' +
       footer;
@@ -882,6 +882,22 @@ function paginateNotice(text) {
   if (cur.length) pages.push(cur.join('\n'));
   probe.remove();
   return pages.length > 1 ? pages : [];
+}
+
+// 성경 본문 표기를 읽기 좋게 바꾼다. 서버가 주는 값은 "역대하 11:11-11:17" 형식(쉼표로 여러 개).
+//   long=true  (표지):   "역대하 11장 11 - 17절", 장을 넘으면 "창세기 1장 1절 - 2장 3절"
+//   long=false (머리글): "역대하 11:11-17" — 같은 장이면 뒤의 장 번호를 생략
+// 형식이 다르면 받은 글자를 그대로 둔다.
+function bibleRefText(ref, long) {
+  return String(ref).split(',').map(function(part) {
+    var m = part.trim().match(/^(.+?)\s+(\d+):(\d+)(?:-(?:(\d+):)?(\d+))?$/);
+    if (!m) return part.trim();
+    var book = m[1], c1 = m[2], v1 = m[3], c2 = m[4] || c1, v2 = m[5];
+    var ch = book === '시편' ? '편' : '장'; // 시편만 '편'으로 센다
+    if (!v2 || (c2 === c1 && v2 === v1)) return long ? book + ' ' + c1 + ch + ' ' + v1 + '절' : book + ' ' + c1 + ':' + v1;
+    if (c2 === c1) return long ? book + ' ' + c1 + ch + ' ' + v1 + ' - ' + v2 + '절' : book + ' ' + c1 + ':' + v1 + '-' + v2;
+    return long ? book + ' ' + c1 + ch + ' ' + v1 + '절 - ' + c2 + ch + ' ' + v2 + '절' : book + ' ' + c1 + ':' + v1 + '-' + c2 + ':' + v2;
+  }).join(', ');
 }
 
 function esc(s) {
