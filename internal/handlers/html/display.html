@@ -460,11 +460,9 @@ function showSlide(i, skipDir) {
   }
   idx = i;
   subPageIdx = 0;
-  // 항목 변경 시 서버에 위치 보고
-  if (idx !== lastReportedIdx) {
-    lastReportedIdx = idx;
-    reportPosition();
-  }
+  // 위치 보고는 새 슬라이드가 화면에 뜬 뒤(renderItem)에 한다.
+  // 여기서 먼저 보고하면 OBS 가 이전 슬라이드가 떠 있는 화면으로 먼저 넘어간다(camera → monitor 전환)
+  lastReportedIdx = idx;
   const item = slides[idx];
 
   subPages = [];
@@ -572,8 +570,9 @@ function renderItem(item, pageIdx) {
   _doRenderItem(item, pageIdx, next);
   waitImagesReady(next, 1500).then(function() {
     if (seq !== renderSeq) return; // 연타 — 더 최근 렌더가 있으면 버림
-    swapLayer(next);
-    reportPosition();
+    var fadeMs = swapLayer(next);
+    // 페이드가 끝난 뒤에 보고 — 보고를 받은 서버가 OBS 씬을 이 화면으로 돌리므로, 바뀌는 중인 화면이 방송에 잡히지 않게 한다
+    if (fadeMs > 0) setTimeout(reportPosition, fadeMs); else reportPosition();
     saveDisplayState();
     prefetchAround();
   });
@@ -599,7 +598,7 @@ function swapLayer(next) {
     next.classList.add('visible');
     stale.forEach(function(el) { el.remove(); });
     requestAnimationFrame(function() { next.style.transition = ''; });
-    return;
+    return 0;
   }
   requestAnimationFrame(function() {
     requestAnimationFrame(function() {
@@ -608,6 +607,7 @@ function swapLayer(next) {
     });
   });
   setTimeout(function() { stale.forEach(function(el) { el.remove(); }); }, 400);
+  return 180; // rAF 2번 + opacity 전환 0.12s
 }
 
 // 레이어 안 이미지와 CSS 배경 사진을 받아 decode 할 때까지 기다린다 (최대 ms)
