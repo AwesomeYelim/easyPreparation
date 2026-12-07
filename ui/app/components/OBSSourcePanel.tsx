@@ -31,11 +31,17 @@ const POSITIONS = [
   { key: "bottom-right", label: "우하" },
 ];
 
+// 마지막으로 받은 OBS 상태 — Studio 탭을 오갈 때마다 패널이 새로 만들어지므로,
+// 빈 값("미연결" 안내)으로 시작했다가 응답이 오면 내용이 바뀌어 화면이 커졌다 작아지는 것을 막는다
+const lastSeen: { connected: boolean; scenes: string[]; selectedScene: string; logoHistory: string[] } = {
+  connected: false, scenes: [], selectedScene: "", logoHistory: [],
+};
+
 export default function OBSSourcePanel({ open, onClose, inline = false }: OBSSourcePanelProps) {
   const [tab, setTab] = useState<Tab>("logo");
-  const [scenes, setScenes] = useState<string[]>([]);
-  const [connected, setConnected] = useState(false);
-  const [selectedScene, setSelectedScene] = useState("");
+  const [scenes, setScenes] = useState<string[]>(lastSeen.scenes);
+  const [connected, setConnected] = useState(lastSeen.connected);
+  const [selectedScene, setSelectedScene] = useState(lastSeen.selectedScene);
   const [toastMsg, setToastMsg] = useState<{ msg: string; type: "error" | "info" } | null>(null);
 
   // Logo state
@@ -44,7 +50,13 @@ export default function OBSSourcePanel({ open, onClose, inline = false }: OBSSou
   const [logoApplied, setLogoApplied] = useState(false);
   const [logoItemId, setLogoItemId] = useState<number | null>(null);
   const [dragOver, setDragOver] = useState(false);
-  const [logoHistory, setLogoHistory] = useState<string[]>([]);
+  const [logoHistory, setLogoHistory] = useState<string[]>(lastSeen.logoHistory);
+  useEffect(() => {
+    lastSeen.connected = connected;
+    lastSeen.scenes = scenes;
+    lastSeen.selectedScene = selectedScene;
+    lastSeen.logoHistory = logoHistory;
+  }, [connected, scenes, selectedScene, logoHistory]);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   // Camera state
