@@ -24,3 +24,31 @@ func TestResolveThemeTidiesEmptyValues(t *testing.T) {
 		}
 	}
 }
+
+// 긴 제목은 폭에 맞춰 여러 줄로 나뉘고, 띄어쓰기 없는 긴 글자도 잘려서 폭을 넘지 않는다
+func TestWrapText(t *testing.T) {
+	measure := func(s string) int { return len([]rune(s)) } // 글자 하나 = 폭 1
+	cases := []struct {
+		text string
+		max  int
+		want []string
+	}{
+		{"짧은 제목", 10, []string{"짧은 제목"}},
+		{"예수님을 믿으면 영생을 얻습니다", 9, []string{"예수님을 믿으면", "영생을 얻습니다"}},
+		{"abcdefghij", 4, []string{"abcd", "efgh", "ij"}},
+		{"가 abcdefgh 나", 4, []string{"가", "abcd", "efgh", "나"}},
+	}
+	for _, c := range cases {
+		got := wrapText(c.text, c.max, measure)
+		if len(got) != len(c.want) {
+			t.Errorf("%q: want %q, got %q", c.text, c.want, got)
+			continue
+		}
+		for i := range got {
+			if got[i] != c.want[i] {
+				t.Errorf("%q: want %q, got %q", c.text, c.want, got)
+				break
+			}
+		}
+	}
+}

@@ -150,11 +150,11 @@ func Generate(cfg GenerateConfig) (string, error) {
 	if effectiveSermonTitle != "" {
 		// 중앙 대, Y = Height/2 + 20
 		sermonY := cfg.Height/2 + 20
-		drawTextCenteredWithShadow(canvas, mainFont, effectiveSermonTitle, ts.Main.Size, cfg.Width, sermonY, mainColor, shadowColor)
+		drawMainLines(canvas, mainFont, effectiveSermonTitle, ts.Main.Size, cfg.Width, sermonY, mainColor, shadowColor)
 	} else if effectiveDateLabel != "" {
 		// 말씀 제목이 없을 때: 날짜/예배명을 중앙에 크게
 		titleY := cfg.Height/2 + 20
-		drawTextCenteredWithShadow(canvas, mainFont, effectiveDateLabel, ts.Main.Size, cfg.Width, titleY, mainColor, shadowColor)
+		drawMainLines(canvas, mainFont, effectiveDateLabel, ts.Main.Size, cfg.Width, titleY, mainColor, shadowColor)
 	}
 
 	if effectiveScripture != "" {
@@ -356,6 +356,54 @@ func coverCropSrcBounds(srcBounds, dstBounds image.Rectangle) image.Rectangle {
 		srcBounds.Min.X+offsetX+cropW,
 		srcBounds.Min.Y+offsetY+cropH,
 	)
+}
+
+// drawMainLines — 가운데 큰 글자를 그린다. 캔버스 폭의 90% 를 넘으면 여러 줄로 나눠 가운데(y 기준)에 맞춘다.
+func drawMainLines(canvas *image.RGBA, f *truetype.Font, text string, size float64, canvasWidth, y int, col, shadowCol color.Color) {
+	face := truetype.NewFace(f, &truetype.Options{Size: size, DPI: 72})
+	lines := wrapText(text, int(float64(canvasWidth)*0.9), func(s string) int { return measureString(face, s) })
+	face.Close()
+	lineHeight := int(size * 1.25)
+	top := y - (len(lines)-1)*lineHeight/2
+	for i, line := range lines {
+		drawTextCenteredWithShadow(canvas, f, line, size, canvasWidth, top+i*lineHeight, col, shadowCol)
+	}
+}
+
+// wrapText — 낱말 단위로 줄을 나눈다. 한 낱말이 폭보다 길면 글자 단위로 자른다.
+func wrapText(text string, maxWidth int, measure func(string) int) []string {
+	var lines []string
+	cur := ""
+	push := func(word string) {
+		// 한 낱말이 한 줄보다 길면 글자 단위로 잘라 넣는다
+		for measure(word) > maxWidth {
+			runes := []rune(word)
+			n := len(runes) - 1
+			for n > 1 && measure(string(runes[:n])) > maxWidth {
+				n--
+			}
+			lines = append(lines, string(runes[:n]))
+			word = string(runes[n:])
+		}
+		cur = word
+	}
+	for _, word := range strings.Fields(text) {
+		if cur == "" {
+			push(word)
+		} else if measure(cur+" "+word) <= maxWidth {
+			cur += " " + word
+		} else {
+			lines = append(lines, cur)
+			push(word)
+		}
+	}
+	if cur != "" {
+		lines = append(lines, cur)
+	}
+	if len(lines) == 0 {
+		return []string{text}
+	}
+	return lines
 }
 
 func measureString(face font.Face, s string) int {

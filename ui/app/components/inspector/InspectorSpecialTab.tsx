@@ -258,7 +258,8 @@ function ThumbnailCanvasPreview({
         onClick={() => onAreaClick("main")}
         onDoubleClick={() => handleDoubleClick("main")}
       >
-        <span ref={mainRef} {...editableProps("main")} className="text-center relative z-10">
+        {/* 길면 줄을 바꾼다 — 실제 썸네일(thumbnail.go drawMainLines: 폭 90%, 줄 간격 1.25)과 같게 */}
+        <span ref={mainRef} {...editableProps("main")} className="text-center relative z-10 max-w-[90%] leading-tight [overflow-wrap:anywhere] [word-break:keep-all]">
           {mainText || "제목 텍스트"}
         </span>
       </div>
@@ -822,6 +823,17 @@ export default function InspectorSpecialTab() {
                 loading={uploading === `default_${type}`}
                 onImageError={() => setMissingBg((m) => ({ ...m, [type]: true }))}
                 onFile={(f) => { setMissingBg((m) => ({ ...m, [type]: false })); handleDefaultBgUpload(type, f); }}
+                // × 로 올린 배경을 비운다 — 비우면 썸네일은 프로젝터 기본 배경을 쓴다
+                onClear={
+                  hasBg
+                    ? () =>
+                        setThumbConfig((prev) =>
+                          prev
+                            ? { ...prev, defaults: { ...prev.defaults, [type]: { ...prev.defaults[type], background: "" } } }
+                            : prev
+                        )
+                    : undefined
+                }
                 height={55}
                 placeholder="드래그 또는 클릭"
               />
