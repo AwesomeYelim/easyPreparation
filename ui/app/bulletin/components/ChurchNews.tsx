@@ -1,6 +1,6 @@
 import React, { useState } from "react";
 import { WorshipOrderItem } from "@/types";
-import { deleteNode, insertSiblingNode, rekeyChildren, replaceChildren } from "@/lib/treeUtils";
+import { deleteNode, findNode, insertSiblingNode, rekeyChildren, replaceChildren } from "@/lib/treeUtils";
 import ConfirmModal from "@/components/ConfirmModal";
 import EditChildNews from "./EditChildNews";
 
@@ -16,6 +16,8 @@ const ChurchNews = ({ handleValueChange, selectedDetail, setSelectedDetail, setS
   const [expandedKeys, setExpandedKeys] = useState(new Set<string>());
   const [addContent, setAddContent] = useState<WorshipOrderItem | null>(null);
   const [confirmDelete, setConfirmDelete] = useState<{ key: string; title: string } | null>(null);
+  const [dragKey, setDragKey] = useState<string | null>(null);
+  const [overKey, setOverKey] = useState<string | null>(null);
 
   const handleModifyChild = (action: "DELETE" | "ADD", childKey: string) => {
     switch (action) {
@@ -70,18 +72,40 @@ const ChurchNews = ({ handleValueChange, selectedDetail, setSelectedDetail, setS
     }
   };
 
-  // 대순서(depth 0) 항목 순서 변경 — 형제 배열 내 위치 swap 후 key 재부여
-  const moveTopLevel = (index: number, direction: -1 | 1) => {
-    if (!selectedDetail?.children) return;
-    const targetIdx = index + direction;
-    if (targetIdx < 0 || targetIdx >= selectedDetail.children.length) return;
+  // 끌어서 순서 바꾸기 — 같은 묶음(같은 부모) 안에서만 옮긴다. 옮긴 뒤 key 를 위치에 맞게 다시 매긴다
+  const parentOf = (key: string) => key.split(".").slice(0, -1).join(".");
+  const moveSibling = (fromKey: string, toKey: string) => {
+    if (!selectedDetail?.children || fromKey === toKey) return;
+    const parentKey = parentOf(fromKey);
+    if (parentKey !== parentOf(toKey)) return;
+    const isTop = parentKey === selectedDetail.key;
+    const siblings = isTop ? selectedDetail.children : findNode(selectedDetail.children, parentKey)?.children;
+    if (!siblings) return;
+    const from = siblings.findIndex((n) => n.key === fromKey);
+    const to = siblings.findIndex((n) => n.key === toKey);
+    if (from < 0 || to < 0) return;
 
-    const arr = [...selectedDetail.children];
-    [arr[index], arr[targetIdx]] = [arr[targetIdx], arr[index]];
-    const rekeyed = rekeyChildren(selectedDetail.key, arr);
+    const arr = [...siblings];
+    const [moved] = arr.splice(from, 1);
+    arr.splice(to, 0, moved);
+    const rekeyed = rekeyChildren(parentKey, arr);
 
-    setSelectedDetail((prev) => (prev ? { ...prev, children: rekeyed } : prev));
-    setSelectedItems((prevItems) => replaceChildren(prevItems, selectedDetail.key, rekeyed));
+    // key 가 다시 매겨지므로, 편집 중인 항목과 펼쳐 둔 묶음이 옛 key 를 가리키지 않게 새 key 로 옮긴다
+    const keyMap = new Map<string, string>();
+    const collect = (before: WorshipOrderItem[], after: WorshipOrderItem[]) =>
+      before.forEach((n, i) => {
+        keyMap.set(n.key, after[i].key);
+        if (n.children && after[i].children) collect(n.children, after[i].children!);
+      });
+    collect(arr, rekeyed);
+    setSelectedChild((prev) => (prev && keyMap.has(prev.key) ? { ...prev, key: keyMap.get(prev.key)! } : prev));
+    setExpandedKeys((prev) => new Set(Array.from(prev, (k) => keyMap.get(k) ?? k)));
+
+    setSelectedDetail((prev) => {
+      if (!prev) return prev;
+      return { ...prev, children: isTop ? rekeyed : replaceChildren(prev.children || [], parentKey, rekeyed) };
+    });
+    setSelectedItems((prevItems) => replaceChildren(prevItems, parentKey, rekeyed));
   };
 
   const toggleExpand = (key: string) => {
@@ -116,38 +140,35 @@ const ChurchNews = ({ handleValueChange, selectedDetail, setSelectedDetail, setS
             <span
               className="inline-flex items-center gap-1.5 rounded-lg cursor-pointer"
               onClick={() => setSelectedChild(news)}
+              draggable
+              onDragStart={(e) => { e.stopPropagation(); setDragKey(news.key); }}
+              onDragOver={(e) => {
+                // 같은 묶음 안의 항목 위에서만 놓을 수 있다
+                if (!dragKey || dragKey === news.key || parentOf(dragKey) !== parentOf(news.key)) return;
+                e.preventDefault();
+                e.stopPropagation();
+                setOverKey(news.key);
+              }}
+              onDragLeave={() => setOverKey((k) => (k === news.key ? null : k))}
+              onDrop={(e) => {
+                e.preventDefault();
+                e.stopPropagation();
+                if (dragKey) moveSibling(dragKey, news.key);
+                setDragKey(null);
+                setOverKey(null);
+              }}
+              onDragEnd={() => { setDragKey(null); setOverKey(null); }}
               style={{
+                opacity: dragKey === news.key ? 0.4 : 1,
+                outline: overKey === news.key ? "2px solid #4a9eff" : "none",
                 backgroundColor,
                 color: lightness > 60 ? "#000" : "#fff",
                 padding: "4px 10px",
                 borderRadius: "8px",
                 fontSize: depth === 0 ? "14px" : "13px",
               }}>
+              <span className="cursor-grab opacity-50 text-xs" title="끌어서 순서 바꾸기">⠿</span>
               {depthLabel}{news.title}
-              {depth === 0 && (
-                <>
-                  <button
-                    disabled={i === 0}
-                    className="flex items-center justify-center bg-transparent border-none cursor-pointer transition-colors flex-shrink-0 rounded-full hover:bg-white/10 p-0.5 disabled:opacity-30 disabled:cursor-default disabled:hover:bg-transparent"
-                    title="위로 이동"
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      moveTopLevel(i, -1);
-                    }}>
-                    <span className="w-4 h-4 flex items-center justify-center text-white text-[10px] pointer-events-none">▲</span>
-                  </button>
-                  <button
-                    disabled={i === newsList.length - 1}
-                    className="flex items-center justify-center bg-transparent border-none cursor-pointer transition-colors flex-shrink-0 rounded-full hover:bg-white/10 p-0.5 disabled:opacity-30 disabled:cursor-default disabled:hover:bg-transparent"
-                    title="아래로 이동"
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      moveTopLevel(i, 1);
-                    }}>
-                    <span className="w-4 h-4 flex items-center justify-center text-white text-[10px] pointer-events-none">▼</span>
-                  </button>
-                </>
-              )}
               <button
                 className="flex items-center justify-center bg-transparent border-none cursor-pointer transition-colors ml-1 flex-shrink-0 rounded-full hover:bg-white/10 p-0.5"
                 onClick={(e) => {
