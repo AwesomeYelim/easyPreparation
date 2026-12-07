@@ -46,6 +46,8 @@
 - `/display/overlay` — 방송 자막용 (반투명 배경, `lyricsMap` 가사 매핑, 오버레이 커스터마이징 CSS 변수 적용)
 - `/display/stage` — 무대 모니터용 (현재 슬라이드 대형 표시 + 우측 다음 항목 패널 + 하단 경과 타이머)
 - 상태 영속화: `data/display_state.json`
+- 위치 보고(`position`)는 새 슬라이드가 화면에 뜬 뒤(페이드가 끝난 뒤)에 보낸다 — 서버가 그 보고로 OBS 를 모니터 씬으로 돌리므로, 먼저 보내면 이전 슬라이드가 방송에 잡힌다. 쪽을 지정해 바로 이동하는 경로(`handleNavigate` jump)는 아직 교체 전에 보고한다
+- 교회소식은 `/display` 가 실제로 그려 본 높이로 쪽을 나눈다(`paginateNotice`). preview·stage 화면은 나누지 않는다
 
 ## DisplayConfig (`displayConfigHandlers.go`)
 
@@ -58,7 +60,8 @@
 | `overlayTextColor` | string | `"#ffffff"` | 오버레이 텍스트 색상 |
 | `overlayPosition` | string | `"flex-end"` | 오버레이 위치 (flex-end/center/flex-start) |
 | `overlayFontScale` | float64 | `1.0` | 오버레이 폰트 크기 배율 (0.5~2.0) |
-| `globalVideoBg` | string | `""` | 전역 비디오 배경 파일명 |
+| `globalVideoBg` | string | `"lent.mp4"` | 전역 비디오 배경 파일명. 빈 값은 "영상 안 씀"으로 그대로 저장된다. 파일에 키가 없을 때만 기본 영상 |
+| `globalImageBgDisabled` | bool | `false` | 배경 탭에서 "없음"을 고르면 true |
 
 ## 비디오 배경 (`videoBgHandlers.go`)
 

@@ -48,6 +48,13 @@ ProShell (CSS Grid: 48px | seqPanel | 1fr | inspPanel  ×  44px | 1fr | 90px)
 - `info` 필드: `c_edit`(찬송), `b_edit`(성경), `edit`(기도자), `"-"`(고정)
 - 새 예배 타입 → `recoilState.ts` WorshipType + config JSON + Go validWorshipTypes
 
+## 주보 편집 화면 (`app/bulletin/components`)
+
+- **성경 구절** (`BibleSelect.tsx`): 빠른 입력칸(`요 1:9-14` + Enter)과 책/장/절 목록. 한 줄 해석은 `lib/bibleUtils.ts` 의 `parseBibleInput` — 저장 형식(`책_번호/장:절-장:절`)은 `formatBibleRanges` 가 만든다
+- **교회소식** (`ChurchNews.tsx`): 칩 바로 아래에서 제목·내용 수정(`treeUtils.updateNode`), 추가는 그 자리에 "새 소식" 생성, 같은 묶음 안에서 끌어 순서 변경. 옮기면 key 를 다시 매기므로 편집 중인 key·펼침 key 도 같이 옮긴다
+- **확인 창**: 되돌릴 수 있는 동작(순서 항목 삭제, 방송 시작)은 바로 실행한다. 확인은 되돌릴 수 없는 것만 — 방송 종료, 추가 항목(가사·성경·자료) 삭제, OBS 소스 삭제·자동 설정, 파일·소식 삭제
+- **방송 제목 미리보기** (`lib/broadcastTitle.ts`): 유튜브 탭과 썸네일 탭이 같이 쓴다. 치환·정리 규칙은 서버 `internal/thumbnail/config.go` 의 `FormatTitle`·`tidyTitle` 과 같게 유지한다
+
 ## ProTimeline 타이머 규칙
 
 - 타이머 값은 **초(seconds)** 단위로 저장 (`itemTimersState`)
