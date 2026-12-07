@@ -339,7 +339,10 @@ export default function Bulletin() {
             selectedItems={selectedInfo}
             setSelectedItems={setSelectedInfo}
           />
-          <Detail setSelectedItems={setSelectedInfo} />
+          {/* 편집 칸 높이는 항목마다 다르다. 짧은 항목을 고를 때 페이지가 줄어 스크롤이 튀지 않게 아래 공간을 잡아 둔다(상자 자체는 내용만큼만) */}
+          <div className="min-h-[85vh]">
+            <Detail setSelectedItems={setSelectedInfo} />
+          </div>
         </div>
         {/* 예배 순서 결과 */}
         <div className="xl:w-80 xl:flex-shrink-0">
