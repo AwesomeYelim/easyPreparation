@@ -7,6 +7,7 @@ interface Props {
   loading?: boolean;
   onFile: (f: File) => void;
   onClear?: () => void;
+  onImageError?: () => void; // 이미지를 못 불러왔을 때 (파일 없음 등)
   height?: number;
   placeholder?: string;
 }
@@ -16,6 +17,7 @@ export default function DarkImageDropZone({
   loading,
   onFile,
   onClear,
+  onImageError,
   height = 100,
   placeholder,
 }: Props) {
@@ -59,7 +61,7 @@ export default function DarkImageDropZone({
         </span>
       ) : imageUrl ? (
         <>
-          <img src={imageUrl} alt="" className="w-full h-full object-cover" />
+          <img src={imageUrl} alt="" className="w-full h-full object-cover" onError={onImageError} />
           {onClear && (
             <button
               className="absolute top-0 right-0 w-9 h-9 bg-black/50 text-white border-none text-sm cursor-pointer flex items-center justify-center hover:bg-[rgba(239,68,68,0.8)] transition-colors rounded-bl-lg"

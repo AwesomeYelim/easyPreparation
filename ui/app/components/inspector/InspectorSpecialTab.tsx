@@ -289,6 +289,9 @@ function ThumbnailCanvasPreview({
               isRight ? "right-[3%]" : "left-[3%]"
             }`}
             style={{ width: `${logoSizePercent || 12}%` }}
+            // 로고 파일을 올린 적이 없으면(404) 깨진 그림 대신 숨긴다
+            onError={(e) => { e.currentTarget.style.display = "none"; }}
+            onLoad={(e) => { e.currentTarget.style.display = ""; }}
           />
         );
       })()}
@@ -373,6 +376,7 @@ export default function InspectorSpecialTab() {
   const [includeTitleOnStream, setIncludeTitleOnStream] = useRecoilState(includeTitleOnStreamState);
 
   // 썸네일 로고 설정 (thumbConfig에서 직접 읽음)
+  const [missingBg, setMissingBg] = useState<Record<string, boolean>>({});
   const thumbLogoPos = thumbConfig?.logoPosition ?? "bottom-right";
   const thumbLogoSize = thumbConfig?.logoSizePercent ?? 0;
 
@@ -698,9 +702,9 @@ export default function InspectorSpecialTab() {
         activeArea={activeArea}
         onAreaClick={setActiveArea}
         onTextEdit={(area, text) => setTextOverrides((prev) => ({ ...prev, [area]: text }))}
-        logoUrl={`${BASE_URL}/api/logo`}
+        logoUrl={thumbLogoSize > 0 ? `${BASE_URL}/api/logo` : undefined}
         logoPosition={thumbLogoPos}
-        logoSizePercent={thumbConfig.logoSizePercent ?? 12}
+        logoSizePercent={thumbLogoSize}
       />
 
       {/* 선택된 영역 설정 패널 */}
@@ -783,7 +787,7 @@ export default function InspectorSpecialTab() {
           </div>
         </div>
         <div className="flex items-center gap-2">
-          <span className="text-[10px] text-pro-text-dim w-10">
+          <span className="text-[10px] text-pro-text-dim w-14 whitespace-nowrap">
             크기: {thumbLogoSize === 0 ? "없음" : `${Math.round(thumbLogoSize)}%`}
           </span>
           <input
@@ -809,7 +813,8 @@ export default function InspectorSpecialTab() {
       <div className="grid grid-cols-2 gap-2">
         {Object.entries(WORSHIP_LABELS).map(([type, label]) => {
           const theme = thumbConfig.defaults[type];
-          const hasBg = !!theme?.background;
+          // 설정에는 경로가 있어도 파일이 없을 수 있다(기본 경로만 있고 올린 적 없음) → 못 불러오면 미설정으로 표시
+          const hasBg = !!theme?.background && !missingBg[type];
           return (
             <div key={type} className="flex flex-col gap-1">
               <div className="flex items-center gap-1">
@@ -830,7 +835,8 @@ export default function InspectorSpecialTab() {
                     : undefined
                 }
                 loading={uploading === `default_${type}`}
-                onFile={(f) => handleDefaultBgUpload(type, f)}
+                onImageError={() => setMissingBg((m) => ({ ...m, [type]: true }))}
+                onFile={(f) => { setMissingBg((m) => ({ ...m, [type]: false })); handleDefaultBgUpload(type, f); }}
                 height={55}
                 placeholder="드래그 또는 클릭"
               />
