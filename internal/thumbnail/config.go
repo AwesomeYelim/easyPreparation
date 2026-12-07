@@ -6,6 +6,7 @@ import (
 	"image/color"
 	"os"
 	"path/filepath"
+	"regexp"
 	"strconv"
 	"strings"
 	"time"
@@ -180,17 +181,31 @@ func (c *ThumbnailConfig) ResolveTheme(worshipType string, date time.Time, sermo
 				}
 				// "N월 N째주 {기념예배}" 형식
 				t := FormatTitle("{month}월 {weekOrd} "+label, date, sermonTitle, scripture)
-				return bg, t
+				return bg, tidyTitle(t)
 			}
 		}
 	}
 
 	// 기본 테마
 	if d, ok := c.Defaults[worshipType]; ok {
-		return d.Background, FormatTitle(d.TitleFormat, date, sermonTitle, scripture)
+		return d.Background, tidyTitle(FormatTitle(d.TitleFormat, date, sermonTitle, scripture))
 	}
 
-	return "", FormatTitle("{month}월 {weekOrd} 예배", date, sermonTitle, scripture)
+	return "", tidyTitle(FormatTitle("{month}월 {weekOrd} 예배", date, sermonTitle, scripture))
+}
+
+var (
+	emptyBracketRe = regexp.MustCompile(`\(\s*\)|\[\s*\]`)
+	multiSpaceRe   = regexp.MustCompile(`\s{2,}`)
+)
+
+// tidyTitle — 말씀 제목·성경 본문이 비어 생긴 빈 괄호와 양 끝에 남은 구분자를 지운다.
+// 예: "() | 12월 첫째주 오후예배" → "12월 첫째주 오후예배"
+// (화면 미리보기 ui/app/lib/broadcastTitle.ts 의 tidyTitle 과 같은 규칙)
+func tidyTitle(s string) string {
+	s = emptyBracketRe.ReplaceAllString(s, "")
+	s = strings.Trim(s, " \t|-/·:,")
+	return multiSpaceRe.ReplaceAllString(s, " ")
 }
 
 // ResolveDescription — 예배 유형 + 날짜 + 말씀 제목/성경봉독으로 유튜브 방송 설명(description) 결정

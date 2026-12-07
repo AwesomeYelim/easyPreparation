@@ -3,10 +3,10 @@
 import { useState, useEffect, useCallback, useRef, useMemo } from "react";
 import { useRecoilValue, useRecoilState } from "recoil";
 import { apiClient } from "@/lib/apiClient";
-import { ThumbnailConfig, TextStyles, TextStyle, WorshipOrderItem } from "@/types";
+import { ThumbnailConfig, TextStyles, TextStyle } from "@/types";
 import { worshipOrderState, WorshipType, includeThumbnailOnStreamState, includeTitleOnStreamState } from "@/recoilState";
 import { useAutoSave } from "./useAutoSave";
-import { formatBibleReference } from "@/lib/bibleUtils";
+import { extractSermon } from "@/lib/broadcastTitle";
 import DarkImageDropZone from "./DarkImageDropZone";
 
 const WORSHIP_LABELS: Record<string, string> = {
@@ -421,26 +421,11 @@ export default function InspectorSpecialTab() {
     }
   };
 
-  // 예배 순서에서 말씀 제목 + 성경봉독 추출 (Go 로직 재현)
-  const { sermonTitle, scripture } = useMemo(() => {
-    const items: WorshipOrderItem[] = worshipOrder[previewType as WorshipType] ?? [];
-    let sermon = "";
-    let scrip = "";
-    let bEditFallback = "";
-    for (const item of items) {
-      if ((item.title === "말씀" || item.title === "설교") && item.obj && item.obj !== "-") {
-        sermon = item.obj;
-      }
-      if (item.title === "성경봉독" && item.obj && item.obj !== "-") {
-        scrip = item.obj;
-      }
-      if (item.info?.startsWith("b_") && item.obj && item.obj !== "-" && !bEditFallback) {
-        bEditFallback = item.obj;
-      }
-    }
-    if (!scrip) scrip = bEditFallback;
-    return { sermonTitle: sermon, scripture: formatBibleReference(scrip) };
-  }, [worshipOrder, previewType]);
+  // 예배 순서에서 말씀 제목 + 성경봉독 추출 (유튜브 탭과 같은 함수)
+  const { sermonTitle, scripture } = useMemo(
+    () => extractSermon(worshipOrder[previewType as WorshipType] ?? []),
+    [worshipOrder, previewType]
+  );
 
   // dateLabel 빌드 (Go 로직 재현): "26.04.05 주일예배"
   const dateLabel = useMemo(() => {
