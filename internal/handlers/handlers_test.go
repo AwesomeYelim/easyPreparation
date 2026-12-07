@@ -370,3 +370,30 @@ func TestSyncChurchInfoName(t *testing.T) {
 		t.Fatalf("got %+v", got)
 	}
 }
+
+// 배경을 고른 적이 없으면 기본 영상, "영상 안 씀"(빈 값)으로 저장하면 빈 값이 유지된다
+// (빈 값이 저장되지 않아 이미지·없음을 골라도 기본 영상이 계속 나오던 문제 재발 방지)
+func TestDisplayConfigVideoBgDefault(t *testing.T) {
+	os.Remove(displayConfigPath())
+	if got := loadDisplayConfig().GlobalVideoBg; got != defaultVideoBg {
+		t.Fatalf("no file: want %q, got %q", defaultVideoBg, got)
+	}
+
+	w := httptest.NewRecorder()
+	HandleDisplayConfigSet(w, httptest.NewRequest(http.MethodPut, "/api/display-config", bytes.NewReader([]byte(`{"globalVideoBg":"","globalImageBgDisabled":true}`))))
+	if w.Code != http.StatusOK {
+		t.Fatalf("PUT failed: status %d", w.Code)
+	}
+	cfg := loadDisplayConfig()
+	if cfg.GlobalVideoBg != "" || !cfg.GlobalImageBgDisabled {
+		t.Fatalf("after choosing none: want empty video + disabled image, got %q / %v", cfg.GlobalVideoBg, cfg.GlobalImageBgDisabled)
+	}
+
+	// 다른 탭이 자기 필드만 보내도 배경 선택은 그대로
+	w = httptest.NewRecorder()
+	HandleDisplayConfigSet(w, httptest.NewRequest(http.MethodPut, "/api/display-config", bytes.NewReader([]byte(`{"font":"noto-sans-kr"}`))))
+	cfg = loadDisplayConfig()
+	if cfg.GlobalVideoBg != "" || !cfg.GlobalImageBgDisabled || cfg.Font != "noto-sans-kr" {
+		t.Fatalf("after font-only save: got %+v", cfg)
+	}
+}

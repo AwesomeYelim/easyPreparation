@@ -288,7 +288,7 @@ async function initDisplayConfig() {
       const cfg = await cfgRes.json();
       applyFont(cfg.font);
       globalImageBgDisabled = !!cfg.globalImageBgDisabled;
-      applyVideoBg(cfg.globalVideoBg || 'lent.mp4'); // 설정 없으면 기본 영상
+      applyVideoBg(cfg.globalVideoBg || ''); // 기본 영상은 서버가 채워 준다. 빈 값은 "영상 안 씀"
       // sessionStorage 복원 슬라이드가 있으면 새 config로 다시 렌더
       if (slides.length > 0) { renderItem(slides[idx], subPageIdx); }
     }
@@ -379,7 +379,7 @@ function connect() {
     if (msg.type === 'display_config') {
       applyFont(msg.font);
       globalImageBgDisabled = !!msg.globalImageBgDisabled;
-      applyVideoBg(msg.globalVideoBg || 'lent.mp4'); // body 배경도 함께 업데이트
+      applyVideoBg(msg.globalVideoBg || ''); // body 배경도 함께 업데이트
       if (slides.length > 0) { renderItem(slides[idx], subPageIdx); }
     }
     if (msg.type === 'schedule_countdown') {

@@ -20,11 +20,12 @@ type DisplayConfig struct {
 	OverlayPosition  string  `json:"overlayPosition"`  // "flex-end" | "center" | "flex-start"
 	OverlayFontScale float64 `json:"overlayFontScale"` // 0.5 ~ 2.0, 기본 1.0
 
-	// 비디오 배경
-	GlobalVideoBg string `json:"globalVideoBg,omitempty"` // 파일명 (data/video-bg/ 하위)
+	// 비디오 배경 — 빈 값은 "영상 안 씀"(사용자가 이미지·없음을 고른 것)이라 그대로 저장한다.
+	// 파일에 이 키가 아예 없을 때만 기본 영상(defaultVideoBg)을 쓴다.
+	GlobalVideoBg string `json:"globalVideoBg"` // 파일명 (data/video-bg/ 하위)
 
 	// 이미지 배경 비활성화 (Display 배경 탭에서 "없음" 선택 시 true)
-	GlobalImageBgDisabled bool `json:"globalImageBgDisabled,omitempty"`
+	GlobalImageBgDisabled bool `json:"globalImageBgDisabled"`
 
 	// 프로젝터 로고 위치/크기
 	LogoPosition    string  `json:"logoPosition,omitempty"`    // "bottom-right" | "bottom-left" | "top-right" | "top-left"
@@ -36,12 +37,16 @@ func displayConfigPath() string {
 	return filepath.Join(execPath, "data", "display_config.json")
 }
 
+// defaultVideoBg — 배경을 한 번도 고르지 않았을 때 쓰는 기본 영상 (init 이 data/video-bg/ 에 풀어 둔다)
+const defaultVideoBg = "lent.mp4"
+
 func loadDisplayConfig() DisplayConfig {
 	data, err := os.ReadFile(displayConfigPath())
 	if err != nil {
 		return defaultDisplayConfig()
 	}
-	var cfg DisplayConfig
+	// 키가 없으면 기본 영상이 남고, 빈 값으로 저장돼 있으면 빈 값으로 덮인다
+	cfg := DisplayConfig{GlobalVideoBg: defaultVideoBg}
 	if err := json.Unmarshal(data, &cfg); err != nil {
 		return defaultDisplayConfig()
 	}
@@ -56,6 +61,7 @@ func defaultDisplayConfig() DisplayConfig {
 		OverlayTextColor: "#ffffff",
 		OverlayPosition:  "flex-end",
 		OverlayFontScale: 1.0,
+		GlobalVideoBg:    defaultVideoBg,
 		LogoPosition:     "bottom-right",
 		LogoSizePercent:  10,
 	}
