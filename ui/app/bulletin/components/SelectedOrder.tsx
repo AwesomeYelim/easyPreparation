@@ -2,7 +2,6 @@ import React, { useState } from "react";
 import { useRecoilState } from "recoil";
 import { selectedDetailState } from "@/recoilState";
 import { WorshipOrderItem } from "@/types";
-import ConfirmModal from "@/components/ConfirmModal";
 
 export default function SelectedOrder({
   selectedItems,
@@ -15,7 +14,6 @@ export default function SelectedOrder({
     useRecoilState(selectedDetailState);
   const [dragIndex, setDragIndex] = useState<number | null>(null);
   const [overIndex, setOverIndex] = useState<number | null>(null);
-  const [confirmDelete, setConfirmDelete] = useState<{ idx: number; title: string } | null>(null);
 
   const handleDeleteItem = (idx: number) => {
     setSelectedItems((prevItems) => prevItems.filter((_, i) => i !== idx));
@@ -88,7 +86,7 @@ export default function SelectedOrder({
                   className="flex items-center justify-center bg-transparent border-none cursor-pointer flex-shrink-0 rounded-full transition-colors hover:bg-red-900/10 p-0.5"
                   onClick={(e) => {
                     e.stopPropagation();
-                    setConfirmDelete({ idx: i, title: item.title });
+                    handleDeleteItem(i);
                   }}
                 >
                   <span className={[
@@ -103,17 +101,6 @@ export default function SelectedOrder({
           })
         )}
       </div>
-      <ConfirmModal
-        open={confirmDelete !== null}
-        message={`'${confirmDelete?.title}' 항목을 삭제하시겠습니까?`}
-        confirmLabel="삭제"
-        danger
-        onConfirm={() => {
-          if (confirmDelete) handleDeleteItem(confirmDelete.idx);
-          setConfirmDelete(null);
-        }}
-        onCancel={() => setConfirmDelete(null)}
-      />
     </section>
   );
 }

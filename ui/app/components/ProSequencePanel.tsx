@@ -96,15 +96,19 @@ export default function ProSequencePanel({ standalone = false }: ProSequencePane
     if (!standalone) setInspectorTab("preview");
   }, [jump, setInspectorTab, standalone]);
 
+  // 편집본에 있는 항목은 확인 창 없이 바로 지운다 — 순서를 다시 보내면 돌아온다.
+  // 가사·성경·자료로 추가한 항목은 실제 순서에만 있어 지우면 돌아오지 않으므로 묻는다 (서버 isLiveExtra 와 같은 기준)
   const handleRemove = useCallback((index: number) => {
-    const title = items[index]?.title || "이 항목";
+    const run = () => {
+      apiClient.removeFromDisplay(index)
+        .catch(() => toast.error("삭제하지 못했습니다."));
+    };
+    const item = items[index];
+    if (!item || !["lyrics", "bible", "material"].includes(item.source || "")) { run(); return; }
     setConfirm({
-      message: `"${title}" 을(를) 프로젝터 순서에서 지울까요? 되돌릴 수 없습니다.`,
+      message: `"${item.title || "이 항목"}" 은(는) 추가한 항목이라 지우면 되돌릴 수 없습니다. 지울까요?`,
       label: "삭제",
-      run: () => {
-        apiClient.removeFromDisplay(index)
-          .catch(() => toast.error("삭제하지 못했습니다."));
-      },
+      run,
     });
   }, [items]);
 
@@ -125,22 +129,22 @@ export default function ProSequencePanel({ standalone = false }: ProSequencePane
 
   const handleStreamToggle = useCallback(() => {
     if (streamBusy) return;
-    const start = !streamStatus.active;
+    // 시작은 바로 한다(잘못 눌러도 종료하면 됨). 종료만 묻는다 — 시청자 화면이 끊기면 되돌릴 수 없다
+    if (!streamStatus.active) {
+      runStream(true, { includeThumbnail, includeTitle });
+      return;
+    }
     setConfirm({
-      message: start ? "방송을 시작할까요?" : "방송을 종료할까요? 시청자 화면이 바로 끊깁니다.",
-      label: start ? "방송 시작" : "방송 종료",
-      run: () => runStream(start, { includeThumbnail, includeTitle }),
+      message: "방송을 종료할까요? 시청자 화면이 바로 끊깁니다.",
+      label: "방송 종료",
+      run: () => runStream(false, { includeThumbnail, includeTitle }),
     });
   }, [runStream, streamBusy, streamStatus.active, includeThumbnail, includeTitle]);
 
   // --- 테스트 방송 (썸네일 없이, 제목 "TEST ...") ---
   const handleTestStream = useCallback(() => {
     if (streamStatus.active || streamBusy) return;
-    setConfirm({
-      message: "'TEST' 제목으로 테스트 방송을 시작할까요?",
-      label: "테스트 방송",
-      run: () => runStream(true, { includeThumbnail: false, isTest: true }),
-    });
+    runStream(true, { includeThumbnail: false, isTest: true });
   }, [runStream, streamBusy, streamStatus.active]);
 
   // --- Drag & drop ---
