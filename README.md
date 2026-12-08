@@ -4,13 +4,13 @@
 
 # easyPreparation
 
-**주보부터 송출까지, 예배 준비를 한 화면에서.** ✝️
+**주보부터 송출까지, 예배 준비를 한 화면에서.**
 
 주보 PDF · 찬송/성경 슬라이드 · 프로젝터 · OBS/YouTube 송출 · 폰 리모컨
 
 [![CI](https://github.com/AwesomeYelim/easyPreparation/actions/workflows/test.yml/badge.svg?branch=master)](https://github.com/AwesomeYelim/easyPreparation/actions/workflows/test.yml) [![Release](https://img.shields.io/github/v/release/AwesomeYelim/easyPreparation?logo=github&color=brightgreen)](https://github.com/AwesomeYelim/easyPreparation/releases/latest) [![Go](https://img.shields.io/badge/Go-1.26-00ADD8?logo=go&logoColor=white)](https://go.dev) [![Next.js](https://img.shields.io/badge/Next.js-14-black?logo=next.js)](https://nextjs.org) [![TypeScript](https://img.shields.io/badge/TypeScript-5-3178C6?logo=typescript&logoColor=white)](https://www.typescriptlang.org) [![SQLite](https://img.shields.io/badge/SQLite-modernc-003B57?logo=sqlite&logoColor=white)](https://pkg.go.dev/modernc.org/sqlite) [![Wails](https://img.shields.io/badge/Wails-v3-red?logo=go)](https://wails.io) [![Tailwind CSS](https://img.shields.io/badge/Tailwind_CSS-3-06B6D4?logo=tailwindcss&logoColor=white)](https://tailwindcss.com)
 
-[🏠 홈페이지](https://easy-preparation.vercel.app) · [📥 다운로드](https://easy-preparation.vercel.app/download) · [💳 요금제](https://easy-preparation.vercel.app/pricing) · [🚀 릴리즈](https://github.com/AwesomeYelim/easyPreparation/releases/latest)
+[홈페이지](https://easy-preparation.vercel.app) · [다운로드](https://easy-preparation.vercel.app/download) · [요금제](https://easy-preparation.vercel.app/pricing) · [릴리즈](https://github.com/AwesomeYelim/easyPreparation/releases/latest)
 
 <br/>
 
@@ -20,13 +20,13 @@
 
 ---
 
-## ✨ 무엇을 해 주나요
+## <img src="docs/images/icons/auto_awesome.svg" width="18" height="18" align="absmiddle" alt="" /> 무엇을 해 주나요
 
 <table>
 <tr>
 <td width="33%" valign="top">
 
-### 📄 준비
+### <img src="docs/images/icons/description.svg" width="18" height="18" align="absmiddle" alt="" /> 준비
 - 예배 순서만 고르면 **주보 PDF**(인쇄용 A4 + 발표용) 완성
 - 찬송 **645곡** · 성경 **7개 번역판** 내장
 - 가사 검색 → **가사 슬라이드** 자동 생성
@@ -34,7 +34,7 @@
 </td>
 <td width="33%" valign="top">
 
-### 🖥️ 진행
+### <img src="docs/images/icons/desktop_windows.svg" width="18" height="18" align="absmiddle" alt="" /> 진행
 - 순서대로 **프로젝터 화면**(Display)이 넘어감
 - 항목마다 **자동 타이머** · 타임라인
 - 순서 패널을 **떼어서 다른 모니터로**
@@ -42,7 +42,7 @@
 </td>
 <td width="33%" valign="top">
 
-### 📡 송출
+### <img src="docs/images/icons/cell_tower.svg" width="18" height="18" align="absmiddle" alt="" /> 송출
 - 항목마다 **OBS 씬 · PTZ 카메라** 자동 전환
 - 예배 시간에 **카운트다운 → 송출 시작**
 - **YouTube 방송 · 썸네일** 자동 생성
@@ -51,18 +51,18 @@
 </tr>
 </table>
 
-## 🎬 주일 아침, 이렇게 흘러갑니다
+## <img src="docs/images/icons/movie.svg" width="18" height="18" align="absmiddle" alt="" /> 주일 아침, 이렇게 흘러갑니다
 
 ```mermaid
 flowchart LR
-    A["📝 예배 순서 고르기<br/>찬송·성경·기도자"] --> B["📄 주보 PDF<br/>인쇄 · 발표용"]
-    A --> C["🖥️ 프로젝터<br/>슬라이드 자동 구성"]
-    C --> D["⏰ 예배 시간<br/>카운트다운 → 송출 시작"]
-    D --> E["🎥 OBS · YouTube<br/>씬 · 카메라 자동 전환"]
-    C <--> F["📱 폰 리모컨<br/>이전 · 다음 · LIVE"]
+    A["예배 순서 고르기<br/>찬송·성경·기도자"] --> B["주보 PDF<br/>인쇄 · 발표용"]
+    A --> C["프로젝터<br/>슬라이드 자동 구성"]
+    C --> D["예배 시간<br/>카운트다운 → 송출 시작"]
+    D --> E["OBS · YouTube<br/>씬 · 카메라 자동 전환"]
+    C <--> F["폰 리모컨<br/>이전 · 다음 · LIVE"]
 ```
 
-## 🪟 어디서든 진행
+## <img src="docs/images/icons/picture_in_picture.svg" width="18" height="18" align="absmiddle" alt="" /> 어디서든 진행
 
 <table>
 <tr>
@@ -80,7 +80,7 @@ flowchart LR
 </table>
 
 <details>
-<summary><b>📱 폰 리모컨 자세히</b></summary>
+<summary><b><img src="docs/images/icons/smartphone.svg" width="18" height="18" align="absmiddle" alt="" /> 폰 리모컨 자세히</b></summary>
 
 ```
 같은 WiFi:  http://{로컬IP}:8080/mobile
@@ -99,7 +99,7 @@ iOS/Android Chrome에서 홈 화면에 추가하면 전체화면 앱으로 실�
 
 </details>
 
-## 📥 설치
+## <img src="docs/images/icons/download.svg" width="18" height="18" align="absmiddle" alt="" /> 설치
 
 | 운영체제 | 방법 |
 |:--|:--|
@@ -109,42 +109,42 @@ iOS/Android Chrome에서 홈 화면에 추가하면 전체화면 앱으로 실�
 
 새 버전이 나오면 앱 위쪽에 **업데이트 배너**가 뜹니다.
 
-## 🎯 기능과 플랜
+## <img src="docs/images/icons/checklist.svg" width="18" height="18" align="absmiddle" alt="" /> 기능과 플랜
 
 | 기능 | 설명 | 플랜 |
 |------|------|:----:|
-| 📄 **주보 생성** | 인쇄용(A4) + 프레젠테이션용 PDF 자동 생성 | Free |
-| ✏️ **주보 편집** | 예배 순서 드래그 앤 드롭, 성경 구절 한 줄 입력(`요 1:9-14`)·목록 선택, 교회 소식 트리 편집(끌어서 순서 변경) | Free |
-| 🎵 **가사 PPT 생성** | 곡명 입력 → 가사 자동 검색(gasazip.com) → 중복 제거 → ZIP | Free |
-| 🎼 **찬송가 검색** | 645곡 새찬송가 번호/제목/가사 검색, Display 전송 | Free |
-| 📖 **성경 검색** | 구약/신약 탭, 장/절 선택, 7개 번역판, 비교 모드(2컬럼) | Free |
-| 🖥️ **예배 화면** | OBS Browser Source 연동, 성경/찬송/교독/가사 슬라이드 | Free |
-| 🎛️ **Display 제어** | append 방식 항목 추가, 제어판에서 삭제/점프/자동 넘김 | Free |
-| ⚡ **실시간 상태** | WebSocket 파일 생성 진행 + Display 위치 브로드캐스트 | Free |
-| 💾 **Desktop 앱** | Wails v3 — 서버 내장, 별도 설치 없이 실행 | Free |
-| 🪟 **순서 패널 분리** | OBS 독처럼 예배 순서 패널을 끌어서 떼고 붙임 — 분리 창에 Display 미리보기, 다른 모니터·항상 위 고정, 위치 기억 (데스크톱 앱, 끌어서 떼기는 Windows) | Free |
-| 📱 **모바일 리모컨** | `/mobile` — 같은 와이파이의 폰으로 QR 접속(외부망은 cloudflared 터널). 미리보기·이전/다음·점프·섹션 점프·자동 타이머·방송 시작/종료·순서 바꾸기 | Free |
-| 🧙 **초기 설정 위저드** | 첫 실행 시 교회명(한글/영문) 입력, 간편 온보딩 | Free |
-| 🔔 **자동 업데이트 알림** | GitHub Releases → 새 버전 발견 시 헤더 배너 표시 | Free |
-| 🎥 **PTZ 카메라 제어** | 예배 순서 항목마다 프리셋 지정(항목의 `ptzPreset` 필드, `config/{예배타입}.json` 에 저장) → Display 점프 시 자동 이동, 스트림 프리뷰·수동 이동 (`/api/ptz/*`) | Free |
-| 🔑 **라이선스 시스템** | Free / Pro / Enterprise, `FeatureGate`로 기능 게이팅 | — |
-| 📡 **OBS 통합 제어** | 항목별 씬 자동 전환 + 스트리밍 시작/종료 + 상태 모니터링 + 초기 설정(씬·소스 자동 생성)·로고 넣기 | **Pro** |
-| ⏰ **자동 스케줄러** | 예배 시간 자동 감지 → 카운트다운 → OBS 스트리밍 시작 | **Pro** |
-| ▶️ **YouTube 연동** | OAuth → 라이브 방송 자동 생성 → OBS 스트림 키 자동 설정 | **Pro** |
-| 🖼️ **썸네일 자동 생성** | 예배 유형 + 날짜 기반 YouTube 썸네일 생성 + 업로드 | **Pro** |
+| <img src="docs/images/icons/description.svg" width="18" height="18" align="absmiddle" alt="" /> **주보 생성** | 인쇄용(A4) + 프레젠테이션용 PDF 자동 생성 | Free |
+| <img src="docs/images/icons/edit.svg" width="18" height="18" align="absmiddle" alt="" /> **주보 편집** | 예배 순서 드래그 앤 드롭, 성경 구절 한 줄 입력(`요 1:9-14`)·목록 선택, 교회 소식 트리 편집(끌어서 순서 변경) | Free |
+| <img src="docs/images/icons/music_note.svg" width="18" height="18" align="absmiddle" alt="" /> **가사 PPT 생성** | 곡명 입력 → 가사 자동 검색(gasazip.com) → 중복 제거 → ZIP | Free |
+| <img src="docs/images/icons/library_music.svg" width="18" height="18" align="absmiddle" alt="" /> **찬송가 검색** | 645곡 새찬송가 번호/제목/가사 검색, Display 전송 | Free |
+| <img src="docs/images/icons/menu_book.svg" width="18" height="18" align="absmiddle" alt="" /> **성경 검색** | 구약/신약 탭, 장/절 선택, 7개 번역판, 비교 모드(2컬럼) | Free |
+| <img src="docs/images/icons/desktop_windows.svg" width="18" height="18" align="absmiddle" alt="" /> **예배 화면** | OBS Browser Source 연동, 성경/찬송/교독/가사 슬라이드 | Free |
+| <img src="docs/images/icons/tune.svg" width="18" height="18" align="absmiddle" alt="" /> **Display 제어** | append 방식 항목 추가, 제어판에서 삭제/점프/자동 넘김 | Free |
+| <img src="docs/images/icons/bolt.svg" width="18" height="18" align="absmiddle" alt="" /> **실시간 상태** | WebSocket 파일 생성 진행 + Display 위치 브로드캐스트 | Free |
+| <img src="docs/images/icons/install_desktop.svg" width="18" height="18" align="absmiddle" alt="" /> **Desktop 앱** | Wails v3 — 서버 내장, 별도 설치 없이 실행 | Free |
+| <img src="docs/images/icons/picture_in_picture.svg" width="18" height="18" align="absmiddle" alt="" /> **순서 패널 분리** | OBS 독처럼 예배 순서 패널을 끌어서 떼고 붙임 — 분리 창에 Display 미리보기, 다른 모니터·항상 위 고정, 위치 기억 (데스크톱 앱, 끌어서 떼기는 Windows) | Free |
+| <img src="docs/images/icons/smartphone.svg" width="18" height="18" align="absmiddle" alt="" /> **모바일 리모컨** | `/mobile` — 같은 와이파이의 폰으로 QR 접속(외부망은 cloudflared 터널). 미리보기·이전/다음·점프·섹션 점프·자동 타이머·방송 시작/종료·순서 바꾸기 | Free |
+| <img src="docs/images/icons/auto_fix_high.svg" width="18" height="18" align="absmiddle" alt="" /> **초기 설정 위저드** | 첫 실행 시 교회명(한글/영문) 입력, 간편 온보딩 | Free |
+| <img src="docs/images/icons/notifications.svg" width="18" height="18" align="absmiddle" alt="" /> **자동 업데이트 알림** | GitHub Releases → 새 버전 발견 시 헤더 배너 표시 | Free |
+| <img src="docs/images/icons/videocam.svg" width="18" height="18" align="absmiddle" alt="" /> **PTZ 카메라 제어** | 예배 순서 항목마다 프리셋 지정(항목의 `ptzPreset` 필드, `config/{예배타입}.json` 에 저장) → Display 점프 시 자동 이동, 스트림 프리뷰·수동 이동 (`/api/ptz/*`) | Free |
+| <img src="docs/images/icons/key.svg" width="18" height="18" align="absmiddle" alt="" /> **라이선스 시스템** | Free / Pro / Enterprise, `FeatureGate`로 기능 게이팅 | — |
+| <img src="docs/images/icons/cell_tower.svg" width="18" height="18" align="absmiddle" alt="" /> **OBS 통합 제어** | 항목별 씬 자동 전환 + 스트리밍 시작/종료 + 상태 모니터링 + 초기 설정(씬·소스 자동 생성)·로고 넣기 | **Pro** |
+| <img src="docs/images/icons/schedule.svg" width="18" height="18" align="absmiddle" alt="" /> **자동 스케줄러** | 예배 시간 자동 감지 → 카운트다운 → OBS 스트리밍 시작 | **Pro** |
+| <img src="docs/images/icons/smart_display.svg" width="18" height="18" align="absmiddle" alt="" /> **YouTube 연동** | OAuth → 라이브 방송 자동 생성 → OBS 스트림 키 자동 설정 | **Pro** |
+| <img src="docs/images/icons/image.svg" width="18" height="18" align="absmiddle" alt="" /> **썸네일 자동 생성** | 예배 유형 + 날짜 기반 YouTube 썸네일 생성 + 업로드 | **Pro** |
 
-## 📡 OBS 와 함께 쓰기
+## <img src="docs/images/icons/cell_tower.svg" width="18" height="18" align="absmiddle" alt="" /> OBS 와 함께 쓰기
 
 > easyPreparation은 **콘텐츠 · 타이밍 · 제어**를 담당하고, OBS는 **인코딩 · 합성 · 송출**만 담당합니다.
 
 ```mermaid
 flowchart LR
-    subgraph EP["🧠 easyPreparation — 콘텐츠 · 타이밍 · 제어"]
-        SCH["⏰ 스케줄러<br/>예배 시간 감지 · 카운트다운"]
-        DSP["🖥️ Display 렌더링<br/>/display · /display/overlay"]
-        CTL["🎛️ 제어판 · 폰 리모컨<br/>항목 점프 · LIVE"]
+    subgraph EP["easyPreparation — 콘텐츠 · 타이밍 · 제어"]
+        SCH["스케줄러<br/>예배 시간 감지 · 카운트다운"]
+        DSP["Display 렌더링<br/>/display · /display/overlay"]
+        CTL["제어판 · 폰 리모컨<br/>항목 점프 · LIVE"]
     end
-    subgraph OBS["💪 OBS Studio — 인코딩 · 합성 · 송출"]
+    subgraph OBS["OBS Studio — 인코딩 · 합성 · 송출"]
         SCN["씬 전환"]
         BRS["Browser Source"]
         ENC["카메라 · 오디오 · RTMP 송출"]
@@ -172,7 +172,7 @@ flowchart LR
 | 로고 넣기(네 모서리, 15%) · EP_Display 소스 다시 만들기 | 오디오 믹싱 · 트랜지션 · 인코딩 설정 |
 
 <details>
-<summary><b>⏱️ 예약 송출이 동작하는 순서</b></summary>
+<summary><b><img src="docs/images/icons/timer.svg" width="18" height="18" align="absmiddle" alt="" /> 예약 송출이 동작하는 순서</b></summary>
 
 ```mermaid
 sequenceDiagram
@@ -202,7 +202,7 @@ sequenceDiagram
 </details>
 
 <details>
-<summary><b>🔧 OBS 직접 설정하기 (앱의 "초기 설정"·"자동 설정"을 쓰지 않을 때)</b></summary>
+<summary><b><img src="docs/images/icons/build.svg" width="18" height="18" align="absmiddle" alt="" /> OBS 직접 설정하기 (앱의 "초기 설정"·"자동 설정"을 쓰지 않을 때)</b></summary>
 
 #### 1. OBS Studio 설치
 
@@ -216,7 +216,7 @@ OBS 메뉴 → **도구(Tools) → WebSocket 서버 설정**
 
 | 항목 | 값 |
 |------|-----|
-| WebSocket 서버 활성화 | ✅ 체크 |
+| WebSocket 서버 활성화 | <img src="docs/images/icons/check.svg" width="18" height="18" align="absmiddle" alt="" /> 체크 |
 | 서버 포트 | `4455` (기본값) |
 | 인증 활성화 | 선택 — 활성화 시 비밀번호 설정 |
 
@@ -253,10 +253,10 @@ OBS 메뉴 → **도구(Tools) → WebSocket 서버 설정**
 
 ---
 
-## 🛠️ 개발자 문서
+## <img src="docs/images/icons/code.svg" width="18" height="18" align="absmiddle" alt="" /> 개발자 문서
 
 <details>
-<summary><b>🗺️ 아키텍처</b></summary>
+<summary><b><img src="docs/images/icons/account_tree.svg" width="18" height="18" align="absmiddle" alt="" /> 아키텍처</b></summary>
 
 ```mermaid
 flowchart TD
@@ -350,11 +350,11 @@ flowchart TD
 
 </details>
 <details>
-<summary><b>📁 프로젝트 구조</b></summary>
+<summary><b><img src="docs/images/icons/folder.svg" width="18" height="18" align="absmiddle" alt="" /> 프로젝트 구조</b></summary>
 
 ```
 easyPreparation/
-├── 🚀 cmd/
+├── cmd/
 │   ├── server/              # Go 서버 진입점 (:8080) — app.Initialize() 호출
 │   │   └── main.go
 │   └── desktop/             # Wails v3 Desktop 앱 진입점 — 같은 app.Initialize() 공유
@@ -365,9 +365,9 @@ easyPreparation/
 │       ├── uibase_prod.go   # //go:build !dev → WebView 가 내장 서버(:8080) 로
 │       └── build/           # 아이콘 · Windows NSIS/매니페스트 · macOS Info.plist
 │
-├── 🛠️  scripts/             # build-desktop.sh (데스크톱 빌드, Makefile·release.yml 공용) · 설치 스크립트
+├── scripts/                 # build-desktop.sh (데스크톱 빌드, Makefile·release.yml 공용) · 설치 스크립트
 │
-├── ⚙️  internal/             # Go 백엔드 패키지
+├── internal/                # Go 백엔드 패키지
 │   ├── api/                 # HTTP 라우터 (StartServer, StopServer)
 │   ├── app/                 # 서버·데스크톱 공통 초기화 (DB, 라이선스, OBS, YouTube, 스케줄러, 헬스체크)
 │   ├── embedded/            # 서버·데스크톱 공용 embed 자산 — frontend/ (ui/out) + data/ (bible.db, schema.sql, defaults/)
@@ -398,7 +398,7 @@ easyPreparation/
 │   ├── assets/              # PDF/PNG 에셋 다운로더 (Oracle Cloud nginx `AssetBaseURL` + data/cache 로컬 캐시)
 │   └── youtube/             # YouTube OAuth + 라이브 방송 + 썸네일 업로드
 │
-├── 🎨 ui/                   # Next.js 프론트엔드 (Tailwind CSS v3)
+├── ui/                      # Next.js 프론트엔드 (Tailwind CSS v3)
 │   ├── tailwind.config.ts   # Stitch 디자인 토큰
 │   └── app/
 │       ├── bulletin/        # 주보 편집 페이지
@@ -433,11 +433,11 @@ easyPreparation/
 │           ├── LocalAuthContext.tsx # 로컬 인증 Context
 │           └── LicenseContext.tsx   # 라이선스 상태 전역 Context
 │
-├── 🌐 landing/              # 홍보 랜딩 페이지 (Next.js 14, Vercel 배포)
-├── ☁️  workers/license-api/ # CF Workers 라이선스 API 서버 (Hono + 토스페이먼츠) — 에셋 서빙 아님
-├── 🔧 tools/                # Go 유틸 스크립트 (찬송 크롤러, DB 마이그레이션) — PostgreSQL 접속은 PG_DSN 또는 config/db.json "dsn"
-├── 📦 config/               # 설정 파일 (gitignore) + 예배 순서 config/{type}.json
-├── 💾 data/                 # SQLite DB, PDF/PNG 캐시, 상태 파일 (*.backup = safefile 롤백 사본, gitignore)
+├── landing/                 # 홍보 랜딩 페이지 (Next.js 14, Vercel 배포)
+├── workers/license-api/     # CF Workers 라이선스 API 서버 (Hono + 토스페이먼츠) — 에셋 서빙 아님
+├── tools/                   # Go 유틸 스크립트 (찬송 크롤러, DB 마이그레이션) — PostgreSQL 접속은 PG_DSN 또는 config/db.json "dsn"
+├── config/                  # 설정 파일 (gitignore) + 예배 순서 config/{type}.json
+├── data/                    # SQLite DB, PDF/PNG 캐시, 상태 파일 (*.backup = safefile 롤백 사본, gitignore)
 │   ├── schema.sql           # 앱 DB 자동 초기화 스키마 (embed 에 포함, 첫 실행 시 적용)
 │   ├── easyprep.db          # 앱 DB (churches, licenses, custom_songs …) — 첫 실행 시 생성
 │   ├── bible.db             # 성경·찬송가 DB (embed 에서 추출)
@@ -445,13 +445,13 @@ easyPreparation/
 │   ├── display_state.json   # Display 상태 영속화
 │   ├── schedule.json        # 스케줄 설정 영속화
 │   └── license.json         # 라이선스 캐시 (권한 0600)
-├── 📂 output/               # 생성된 PDF 출력
+├── output/                  # 생성된 PDF 출력
 └── Makefile
 ```
 
 </details>
 <details>
-<summary><b>🖥️ 프론트엔드 아키텍처</b></summary>
+<summary><b><img src="docs/images/icons/desktop_windows.svg" width="18" height="18" align="absmiddle" alt="" /> 프론트엔드 아키텍처</b></summary>
 
 ### Provider 계층
 
@@ -508,7 +508,7 @@ openDisplayWindow()                       // Display 창 열기 (중복 reload �
 
 </details>
 <details>
-<summary><b>🚀 개발 환경 · 실행</b></summary>
+<summary><b><img src="docs/images/icons/rocket_launch.svg" width="18" height="18" align="absmiddle" alt="" /> 개발 환경 · 실행</b></summary>
 
 ### 사전 요구사항
 
@@ -581,7 +581,7 @@ make dev-desktop     # Desktop 개발 모드 (Next.js :3000 + go run -tags dev .
 
 </details>
 <details>
-<summary><b>🔌 API 엔드포인트</b></summary>
+<summary><b><img src="docs/images/icons/api.svg" width="18" height="18" align="absmiddle" alt="" /> API 엔드포인트</b></summary>
 
 서버는 `0.0.0.0:8080`에서 실행됩니다.
 
@@ -701,23 +701,23 @@ make dev-desktop     # Desktop 개발 모드 (Next.js :3000 + go run -tags dev .
 
 </details>
 <details>
-<summary><b>🔑 라이선스 시스템</b></summary>
+<summary><b><img src="docs/images/icons/key.svg" width="18" height="18" align="absmiddle" alt="" /> 라이선스 시스템</b></summary>
 
 ### 플랜별 기능
 
 | 기능 | Free | Pro | Enterprise |
 |------|:----:|:---:|:----------:|
-| 주보/가사 PDF 생성 | ✅ | ✅ | ✅ |
-| 성경/찬송가 검색 | ✅ | ✅ | ✅ |
-| 예배 화면 (Display) | ✅ | ✅ | ✅ |
-| Desktop 앱 | ✅ | ✅ | ✅ |
-| 모바일 PWA 리모컨 | ✅ | ✅ | ✅ |
-| OBS 씬 전환 + 스트리밍 | | ✅ | ✅ |
-| 자동 스케줄러 | | ✅ | ✅ |
-| YouTube 라이브 연동 | | ✅ | ✅ |
-| 썸네일 자동 생성/업로드 | | ✅ | ✅ |
-| 다중 예배 유형 | | ✅ | ✅ |
-| 클라우드 백업 | | | ✅ |
+| 주보/가사 PDF 생성 | <img src="docs/images/icons/check.svg" width="18" height="18" align="absmiddle" alt="" /> | <img src="docs/images/icons/check.svg" width="18" height="18" align="absmiddle" alt="" /> | <img src="docs/images/icons/check.svg" width="18" height="18" align="absmiddle" alt="" /> |
+| 성경/찬송가 검색 | <img src="docs/images/icons/check.svg" width="18" height="18" align="absmiddle" alt="" /> | <img src="docs/images/icons/check.svg" width="18" height="18" align="absmiddle" alt="" /> | <img src="docs/images/icons/check.svg" width="18" height="18" align="absmiddle" alt="" /> |
+| 예배 화면 (Display) | <img src="docs/images/icons/check.svg" width="18" height="18" align="absmiddle" alt="" /> | <img src="docs/images/icons/check.svg" width="18" height="18" align="absmiddle" alt="" /> | <img src="docs/images/icons/check.svg" width="18" height="18" align="absmiddle" alt="" /> |
+| Desktop 앱 | <img src="docs/images/icons/check.svg" width="18" height="18" align="absmiddle" alt="" /> | <img src="docs/images/icons/check.svg" width="18" height="18" align="absmiddle" alt="" /> | <img src="docs/images/icons/check.svg" width="18" height="18" align="absmiddle" alt="" /> |
+| 모바일 PWA 리모컨 | <img src="docs/images/icons/check.svg" width="18" height="18" align="absmiddle" alt="" /> | <img src="docs/images/icons/check.svg" width="18" height="18" align="absmiddle" alt="" /> | <img src="docs/images/icons/check.svg" width="18" height="18" align="absmiddle" alt="" /> |
+| OBS 씬 전환 + 스트리밍 | | <img src="docs/images/icons/check.svg" width="18" height="18" align="absmiddle" alt="" /> | <img src="docs/images/icons/check.svg" width="18" height="18" align="absmiddle" alt="" /> |
+| 자동 스케줄러 | | <img src="docs/images/icons/check.svg" width="18" height="18" align="absmiddle" alt="" /> | <img src="docs/images/icons/check.svg" width="18" height="18" align="absmiddle" alt="" /> |
+| YouTube 라이브 연동 | | <img src="docs/images/icons/check.svg" width="18" height="18" align="absmiddle" alt="" /> | <img src="docs/images/icons/check.svg" width="18" height="18" align="absmiddle" alt="" /> |
+| 썸네일 자동 생성/업로드 | | <img src="docs/images/icons/check.svg" width="18" height="18" align="absmiddle" alt="" /> | <img src="docs/images/icons/check.svg" width="18" height="18" align="absmiddle" alt="" /> |
+| 다중 예배 유형 | | <img src="docs/images/icons/check.svg" width="18" height="18" align="absmiddle" alt="" /> | <img src="docs/images/icons/check.svg" width="18" height="18" align="absmiddle" alt="" /> |
+| 클라우드 백업 | | | <img src="docs/images/icons/check.svg" width="18" height="18" align="absmiddle" alt="" /> |
 
 ### Feature Gating
 
@@ -743,7 +743,7 @@ mux.Handle("/api/schedule", middleware.FeatureGate(license.FeatureAutoScheduler,
 
 </details>
 <details>
-<summary><b>🚢 CI/CD + 릴리즈</b></summary>
+<summary><b><img src="docs/images/icons/publish.svg" width="18" height="18" align="absmiddle" alt="" /> CI/CD + 릴리즈</b></summary>
 
 ### GitHub Actions 워크플로우
 
@@ -800,7 +800,7 @@ git tag v1.2.0        && git push origin v1.2.0          # 정식 → latest 갱
 
 </details>
 <details>
-<summary><b>💾 Desktop 앱 (Wails v3)</b></summary>
+<summary><b><img src="docs/images/icons/install_desktop.svg" width="18" height="18" align="absmiddle" alt="" /> Desktop 앱 (Wails v3)</b></summary>
 
 ```
 easyPreparation.app
@@ -821,7 +821,7 @@ make build-desktop                        # 현재 OS
 
 </details>
 <details>
-<summary><b>📋 data.info Field Reference</b></summary>
+<summary><b><img src="docs/images/icons/list_alt.svg" width="18" height="18" align="absmiddle" alt="" /> data.info Field Reference</b></summary>
 
 예배 순서 JSON의 `info` 필드 규칙:
 
@@ -836,7 +836,7 @@ make build-desktop                        # 현재 OS
 
 </details>
 <details>
-<summary><b>🗃️ DB 테이블</b></summary>
+<summary><b><img src="docs/images/icons/database.svg" width="18" height="18" align="absmiddle" alt="" /> DB 테이블</b></summary>
 
 | 테이블 | 설명 |
 |--------|------|
@@ -853,7 +853,7 @@ make build-desktop                        # 현재 OS
 
 </details>
 <details>
-<summary><b>📖 성경 번역판</b></summary>
+<summary><b><img src="docs/images/icons/menu_book.svg" width="18" height="18" align="absmiddle" alt="" /> 성경 번역판</b></summary>
 
 | ID | 이름 | 비고 |
 |:--:|------|------|
@@ -869,7 +869,7 @@ make build-desktop                        # 현재 OS
 
 </details>
 <details>
-<summary><b>🌐 External Resources</b></summary>
+<summary><b><img src="docs/images/icons/public.svg" width="18" height="18" align="absmiddle" alt="" /> External Resources</b></summary>
 
 | 리소스 | 용도 |
 |--------|------|
@@ -882,7 +882,7 @@ make build-desktop                        # 현재 OS
 
 </details>
 <details>
-<summary><b>📐 PDF Size Reference</b></summary>
+<summary><b><img src="docs/images/icons/straighten.svg" width="18" height="18" align="absmiddle" alt="" /> PDF Size Reference</b></summary>
 
 코드 기본값 (`internal/extract/extract.go` `initConfig`). `config/custom.json` 으로 덮어쓸 수 있으며, 아래 수치는 OS 와 무관하게 동일합니다.
 
