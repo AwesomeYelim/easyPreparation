@@ -67,7 +67,7 @@ export default function ProInspectorPanel() {
           onClick={() => setInspOpen(false)}
           className="bg-transparent border-none text-pro-text-dim text-base cursor-pointer leading-none hover:text-pro-text transition-colors w-9 h-9 flex items-center justify-center"
         >
-          ✕
+          <span className="material-symbols-outlined" style={{ fontSize: "16px", lineHeight: 1 }}>close</span>
         </button>
       </div>
 

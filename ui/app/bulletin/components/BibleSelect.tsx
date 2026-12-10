@@ -206,7 +206,8 @@ const BibleSelect: React.FC<BibleSelectProps> = ({ handleValueChange, parentKey 
               (ranges.length > 1 ? `-${first.chapter === last.chapter ? "" : `${last.chapter}:`}${last.verse}` : "");
             return (
               <span key={index} className="verse-chip">
-                📖 {displayText}
+                <span className="material-symbols-outlined" style={{ fontSize: "15px", lineHeight: 1, marginRight: 4 }}>menu_book</span>
+                {displayText}
                 <button className="delete-button" onClick={() => handler.deleteSelection(index)}>×</button>
               </span>
             );

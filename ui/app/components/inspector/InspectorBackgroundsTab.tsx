@@ -180,7 +180,7 @@ export default function InspectorBackgroundsTab({ baseUrl }: Props) {
               isNoneActive ? "border-[#4a9eff]" : "border-transparent hover:border-white/30"
             }`}
           >
-            <span className="text-[16px] mb-0.5">⬛</span>
+            <span className="material-symbols-outlined mb-0.5 text-[#666]" style={{ fontSize: "16px", lineHeight: 1 }}>block</span>
             <span className="text-[10px] text-[#666]">없음</span>
             {isNoneActive && (
               <div className="absolute top-1 right-1 bg-[#4a9eff] text-white text-[8px] font-bold px-1.5 py-0.5 rounded">
@@ -223,7 +223,7 @@ export default function InspectorBackgroundsTab({ baseUrl }: Props) {
               onClick={() => fileInputDefaultRef.current?.click()}
               className="rounded-lg border-2 border-dashed border-white/15 bg-white/5 aspect-video flex flex-col items-center justify-center cursor-pointer hover:border-white/30 transition-colors"
             >
-              <span className="text-[20px] mb-1">🖼</span>
+              <span className="material-symbols-outlined mb-1 text-[#555]" style={{ fontSize: "20px", lineHeight: 1 }}>image</span>
               <span className="text-[10px] text-[#555]">이미지 없음</span>
             </div>
           )}

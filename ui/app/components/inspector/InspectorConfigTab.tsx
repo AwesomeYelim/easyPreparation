@@ -120,7 +120,7 @@ export default function InspectorConfigTab({ showToast }: Props) {
       {/* 자동 저장 표시 */}
       {savedAt > 0 && (
         <div className="flex items-center gap-1 text-[9px] text-[#4a9eff] opacity-70">
-          <span>✓</span>
+          <span className="material-symbols-outlined" style={{ fontSize: "11px", lineHeight: 1 }}>check</span>
           <span>자동 저장됨</span>
         </div>
       )}

@@ -399,7 +399,7 @@ export default function LyricsManager() {
               }`}
               title="최근 사용 곡 히스토리"
             >
-              <span className="text-base leading-none">⏱</span>
+              <span className="material-symbols-outlined" style={{ fontSize: "16px", lineHeight: 1 }}>history</span>
               히스토리
             </button>
 
@@ -466,7 +466,7 @@ export default function LyricsManager() {
                 onClick={handleSearchLyrics}
               >
                 전체 가사 찾기
-                <span className="text-base">⌕</span>
+                <span className="material-symbols-outlined" style={{ fontSize: "16px", lineHeight: 1 }}>search</span>
               </button>
               <button
                 className="flex items-center gap-1.5 px-4 py-2.5 bg-secondary text-white text-sm font-bold rounded-lg hover:bg-secondary/90 active:scale-95 transition-all shadow-sm"
@@ -558,7 +558,7 @@ export default function LyricsManager() {
                   }}
                   className="text-error font-bold text-sm px-1 hover:text-error/70 transition-colors"
                 >
-                  ✕
+                  <span className="material-symbols-outlined" style={{ fontSize: "16px", lineHeight: 1 }}>close</span>
                 </button>
               </div>
             </div>

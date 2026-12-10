@@ -763,7 +763,7 @@ export default function ProSequencePanel({ standalone = false }: ProSequencePane
                   }}
                   title="삭제"
                 >
-                  ✕
+                  <span className="material-symbols-outlined" style={{ fontSize: "12px", lineHeight: 1 }}>close</span>
                 </button>
               </div>
 

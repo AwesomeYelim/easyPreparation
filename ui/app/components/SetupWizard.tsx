@@ -202,7 +202,7 @@ export default function SetupWizard() {
           <>
             <div>
               <h2 className="text-center text-xl font-bold mb-1">
-                모든 준비가 완료됐어요! 🎉
+                모든 준비가 완료됐어요!
               </h2>
             </div>
             <div className="flex flex-col gap-3">

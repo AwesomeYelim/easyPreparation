@@ -464,7 +464,7 @@ export default function OBSSourcePanel({ open, onClose, inline = false }: OBSSou
               onClick={onClose}
               className="bg-transparent border-none text-[#aaa] text-xl cursor-pointer leading-none hover:text-white transition-colors"
             >
-              ✕
+              <span className="material-symbols-outlined" style={{ fontSize: "20px", lineHeight: 1 }}>close</span>
             </button>
           )}
         </div>
@@ -805,7 +805,7 @@ export default function OBSSourcePanel({ open, onClose, inline = false }: OBSSou
                           : "bg-[#204d87] cursor-pointer hover:bg-[#2d5a8a]"
                       }`}
                     >
-                      {setupLoading ? "설정 중..." : setupDone ? "설정 완료 ✓" : "초기 설정 실행"}
+                      {setupLoading ? "설정 중..." : setupDone ? "설정 완료" : "초기 설정 실행"}
                     </button>
                     {setupDone && (
                       <button

@@ -85,7 +85,7 @@ export default function OnboardingChecklist() {
           className="w-9 h-9 flex items-center justify-center text-pro-text-dim hover:text-pro-text transition-colors text-[11px] rounded hover:bg-pro-hover cursor-pointer border-none bg-transparent flex-shrink-0"
           title="닫기"
         >
-          ✕
+          <span className="material-symbols-outlined" style={{ fontSize: "14px", lineHeight: 1 }}>close</span>
         </button>
       </div>
 

@@ -112,7 +112,7 @@ export default function Sidebar({ open, onClose }: SidebarProps) {
           className="self-end bg-transparent border-none text-xl text-[#e8e8e8] cursor-pointer leading-none"
           onClick={onClose}
         >
-          ✕
+          <span className="material-symbols-outlined" style={{ fontSize: "20px", lineHeight: 1 }}>close</span>
         </button>
 
         {/* 아바타 */}
