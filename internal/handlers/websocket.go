@@ -19,8 +19,9 @@ var upgrader = websocket.Upgrader{
 
 // 커넥션별 write mutex — gorilla/websocket은 동시 쓰기 불가
 type wsClient struct {
-	conn *websocket.Conn
-	mu   sync.Mutex
+	conn    *websocket.Conn
+	mu      sync.Mutex
+	display bool // 따로 띄운 /display 창 (OBS 소스·미리보기 iframe 은 제외, 접속 주소 ?client=display)
 }
 
 var clients = make(map[*websocket.Conn]*wsClient)
@@ -33,12 +34,24 @@ var (
 	sceneDebounceTimer *time.Timer
 )
 
-func addClient(conn *websocket.Conn) *wsClient {
-	c := &wsClient{conn: conn}
+func addClient(conn *websocket.Conn, display bool) *wsClient {
+	c := &wsClient{conn: conn, display: display}
 	clientsMu.Lock()
 	clients[conn] = c
 	clientsMu.Unlock()
 	return c
+}
+
+// DisplayWindowOpen — 따로 띄운 /display 창이 하나라도 접속해 있으면 true
+func DisplayWindowOpen() bool {
+	clientsMu.Lock()
+	defer clientsMu.Unlock()
+	for _, c := range clients {
+		if c.display {
+			return true
+		}
+	}
+	return false
 }
 
 func removeClient(conn *websocket.Conn) {
@@ -64,7 +77,7 @@ func WebSocketHandler(w http.ResponseWriter, r *http.Request) {
 	}
 	defer conn.Close()
 
-	wsc := addClient(conn)
+	wsc := addClient(conn, r.URL.Query().Get("client") == "display")
 	fmt.Println("WebSocket client connected")
 
 	// 새 클라이언트에게 현재 order + idx + churchName 전송

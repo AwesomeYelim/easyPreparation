@@ -108,7 +108,13 @@ func openInBrowser(w http.ResponseWriter, targetURL string) {
 }
 
 // OpenDisplayInBrowserHandler — Desktop 모드: 시스템 브라우저에서 display 페이지 열기
+// 이미 열린 Display 창이 있으면 또 열지 않는다(창을 닫았으면 다시 연다). ?force=1 은 항상 연다.
 func OpenDisplayInBrowserHandler(w http.ResponseWriter, r *http.Request) {
+	if desktopDownloadDir != "" && r.URL.Query().Get("force") != "1" && DisplayWindowOpen() {
+		w.Header().Set("Content-Type", "application/json")
+		json.NewEncoder(w).Encode(map[string]bool{"ok": true})
+		return
+	}
 	openInBrowser(w, "http://localhost:8080/display")
 }
 
