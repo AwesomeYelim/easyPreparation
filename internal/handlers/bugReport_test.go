@@ -2,6 +2,7 @@ package handlers
 
 import (
 	"bytes"
+	"encoding/base64"
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
@@ -147,5 +148,76 @@ func TestBugReportIntake(t *testing.T) {
 	}
 	if code, _ := postIntake(report); code != http.StatusTooManyRequests {
 		t.Fatalf("over limit: want 429, got %d", code)
+	}
+}
+
+// 그림 붙인 신고: 앱은 형식·장수를 확인하고, 접수 서버는 그림을 저장소에 올린 뒤 이슈 본문에 넣는다
+func TestBugReportImages(t *testing.T) {
+	jpeg := base64.StdEncoding.EncodeToString([]byte{0xFF, 0xD8, 0xFF, 0xE0, 1, 2, 3})
+	gif := base64.StdEncoding.EncodeToString([]byte("GIF89a...."))
+
+	// 앱 쪽: 미리보기는 그림 데이터 대신 장수만
+	code, out := postBugReport(t, "?preview=1", `{"message":"그림 신고","images":["`+jpeg+`"]}`)
+	report, _ := out["report"].(map[string]interface{})
+	if code != http.StatusOK || out["images"] != float64(1) || report == nil || report["images"] != nil {
+		t.Fatalf("preview: code %d, body %v", code, out)
+	}
+	// 형식이 다르거나, 너무 크거나, 너무 많으면 거절
+	big := strings.Repeat("A", bugReportMaxImageB64+4)
+	for name, imgs := range map[string]string{
+		"gif":    `["` + gif + `"]`,
+		"big":    `["` + big + `"]`,
+		"many":   `["` + jpeg + `","` + jpeg + `","` + jpeg + `","` + jpeg + `"]`,
+		"notb64": `["@@@"]`,
+	} {
+		if code, _ := postBugReport(t, "?preview=1", `{"message":"x","images":`+imgs+`}`); code != http.StatusBadRequest {
+			t.Fatalf("%s: want 400, got %d", name, code)
+		}
+	}
+
+	// 접수 서버 쪽: 첫 그림은 올라가고 둘째는 실패 → 이슈는 만들고 실패 장수를 적는다
+	var puts []string
+	var issueBody string
+	gh := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch {
+		case r.Method == http.MethodPut:
+			puts = append(puts, r.URL.Path)
+			if strings.HasSuffix(r.URL.Path, "/2.jpg") {
+				w.WriteHeader(http.StatusUnprocessableEntity)
+				return
+			}
+			w.WriteHeader(http.StatusCreated)
+			_, _ = w.Write([]byte(`{"content":{"html_url":"https://github.com/owner/reports/blob/main` + strings.TrimPrefix(r.URL.Path, "/repos/owner/reports/contents") + `"}}`))
+		default:
+			var issue struct {
+				Body string `json:"body"`
+			}
+			_ = json.NewDecoder(r.Body).Decode(&issue)
+			issueBody = issue.Body
+			w.WriteHeader(http.StatusCreated)
+			_, _ = w.Write([]byte(`{"number":7}`))
+		}
+	}))
+	defer gh.Close()
+	oldBase := githubAPIBase
+	githubAPIBase = gh.URL
+	defer func() { githubAPIBase = oldBase }()
+	t.Setenv("EP_REPORT_GITHUB_TOKEN", "tok")
+	t.Setenv("EP_REPORT_REPO", "owner/reports")
+
+	code, out = postIntake(`{"id":"../../x","message":"그림 신고","os":"windows","deviceId":"dev-img-test","images":["` + jpeg + `","` + jpeg + `"]}`)
+	if code != http.StatusOK || out["issue"] != float64(7) {
+		t.Fatalf("intake: code %d, body %v", code, out)
+	}
+	if len(puts) != 2 || strings.Contains(puts[0], "..") || !strings.HasPrefix(puts[0], "/repos/owner/reports/contents/attachments/") {
+		t.Fatalf("uploads: %v", puts)
+	}
+	if !strings.Contains(issueBody, "/1.jpg?raw=true)") || !strings.Contains(issueBody, "그림 1장 올리기 실패") {
+		t.Fatalf("issue body: %s", issueBody)
+	}
+
+	// 그림이 형식에 안 맞으면 접수 서버도 거절
+	if code, _ := postIntake(`{"message":"x","deviceId":"dev-img-test","images":["` + gif + `"]}`); code != http.StatusBadRequest {
+		t.Fatalf("intake gif: want 400, got %d", code)
 	}
 }

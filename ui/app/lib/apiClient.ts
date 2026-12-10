@@ -631,12 +631,12 @@ export const apiClient = {
 
   // 비디오 배경
   // 문제 신고 — preview 가 true 면 보내지 않고 보낼 내용만 받는다
-  bugReport: (body: { message: string; clientError: string; page: string }, preview: boolean) =>
+  bugReport: (body: { message: string; clientError: string; page: string; images: string[] }, preview: boolean) =>
     fetch(`${BASE_URL}/api/bug-report${preview ? "?preview=1" : ""}`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(body),
-    }).then(toJSON) as Promise<{ ok?: boolean; sent?: boolean; id?: string; report?: unknown; error?: string }>,
+    }).then(toJSON) as Promise<{ ok?: boolean; sent?: boolean; id?: string; report?: unknown; images?: number; error?: string }>,
 
   uploadVideoBg: (file: File) => {
     const fd = new FormData();

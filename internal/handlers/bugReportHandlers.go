@@ -2,6 +2,7 @@ package handlers
 
 import (
 	"bytes"
+	"encoding/base64"
 	"encoding/json"
 	"fmt"
 	"log"
@@ -37,6 +38,12 @@ const (
 
 	bugReportMaxClientError = 4 * 1024
 	bugReportDailyLimit     = 10 // 접수 서버: 기기당 하루 신고 수
+
+	// 그림: 화면이 긴 쪽 1600px JPEG 로 줄여 장당 약 200KB 로 보낸다.
+	// 3장을 다 붙여도 요청이 1MB(배포 서버 nginx 기본 한도) 안에 들어가게 맞춘 값이다.
+	bugReportMaxImages    = 3
+	bugReportMaxImageB64  = 300 * 1024  // base64 글자 수 기준, 장당
+	bugReportMaxIntakeReq = 1024 * 1024 // 접수 서버가 받는 요청 본문 상한
 )
 
 // githubAPIBase — 테스트에서 가짜 서버로 바꾼다
@@ -66,6 +73,40 @@ type BugReport struct {
 	State       map[string]any `json:"state"` // 순서 개수·위치·OBS·방송 상태
 	Log         string         `json:"log"`   // 오늘 로그의 마지막 200줄 (개인 정보 지움)
 	CreatedAt   string         `json:"createdAt"`
+	Images      []string       `json:"images,omitempty"` // 사용자가 붙인 그림(JPEG·PNG, base64). 없으면 빈 값 — 예전 앱·서버와 호환
+}
+
+var reBugReportID = regexp.MustCompile(`^[0-9]{8}-[0-9]{6}$`)
+
+// bugReportImageExt — 그림 하나를 확인하고 확장자를 돌려준다. 크기를 넘거나 JPEG·PNG 가 아니면 에러.
+func bugReportImageExt(b64 string) (string, error) {
+	if len(b64) > bugReportMaxImageB64 {
+		return "", fmt.Errorf("image too large")
+	}
+	data, err := base64.StdEncoding.DecodeString(b64)
+	if err != nil {
+		return "", fmt.Errorf("image is not base64")
+	}
+	switch {
+	case bytes.HasPrefix(data, []byte{0xFF, 0xD8, 0xFF}):
+		return "jpg", nil
+	case bytes.HasPrefix(data, []byte("\x89PNG\r\n\x1a\n")):
+		return "png", nil
+	}
+	return "", fmt.Errorf("image must be JPEG or PNG")
+}
+
+// validBugReportImages — 장수·크기·형식 확인 (앱과 접수 서버가 같이 쓴다)
+func validBugReportImages(images []string) error {
+	if len(images) > bugReportMaxImages {
+		return fmt.Errorf("too many images")
+	}
+	for _, img := range images {
+		if _, err := bugReportImageExt(img); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 var (
@@ -114,7 +155,7 @@ func bugReportDir() string {
 }
 
 // buildBugReport — 신고 내용 조립 (보내기 전 미리보기와 실제 전송이 같이 쓴다)
-func buildBugReport(message, clientError, page string) BugReport {
+func buildBugReport(message, clientError, page string, images []string) BugReport {
 	info := version.Get()
 
 	orderMu.RLock()
@@ -158,6 +199,7 @@ func buildBugReport(message, clientError, page string) BugReport {
 		State:       state,
 		Log:         logText,
 		CreatedAt:   now.Format(time.RFC3339),
+		Images:      images,
 	}
 }
 
@@ -200,13 +242,14 @@ func BugReportIntakeHandler(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var report BugReport
-	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 256*1024)).Decode(&report); err != nil {
+	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, bugReportMaxIntakeReq)).Decode(&report); err != nil {
 		httpx.Error(w, http.StatusBadRequest, "Invalid JSON")
 		return
 	}
 	message := strings.TrimSpace(report.Message)
 	if message == "" || len([]rune(message)) > bugReportMaxMessage ||
-		len(report.Log) > bugReportMaxLogSize || len(report.ClientError) > bugReportMaxClientError {
+		len(report.Log) > bugReportMaxLogSize || len(report.ClientError) > bugReportMaxClientError ||
+		validBugReportImages(report.Images) != nil {
 		httpx.Error(w, http.StatusBadRequest, "Invalid report")
 		return
 	}
@@ -241,6 +284,7 @@ func BugReportIntakeHandler(w http.ResponseWriter, r *http.Request) {
 		}
 		return s
 	}
+	imageLines := uploadBugReportImages(token, repo, report)
 	stateJSON, _ := json.MarshalIndent(report.State, "", "  ")
 	title := []rune("[" + osName + "] " + strings.Join(strings.Fields(message), " "))
 	if len(title) > 80 {
@@ -259,6 +303,7 @@ func BugReportIntakeHandler(w http.ResponseWriter, r *http.Request) {
 		"- 화면: " + report.Page,
 		fmt.Sprintf("- 신고 ID: %s · 시각: %s", report.ID, report.CreatedAt),
 		"",
+		imageLines,
 		"**상태**",
 		"```json",
 		fence(string(stateJSON)),
@@ -290,10 +335,7 @@ func BugReportIntakeHandler(w http.ResponseWriter, r *http.Request) {
 		httpx.Error(w, http.StatusInternalServerError, "Failed to build request")
 		return
 	}
-	req.Header.Set("Authorization", "Bearer "+token)
-	req.Header.Set("Accept", "application/vnd.github+json")
-	req.Header.Set("Content-Type", "application/json")
-	req.Header.Set("X-GitHub-Api-Version", "2022-11-28")
+	setGitHubHeaders(req, token)
 	resp, err := (&http.Client{Timeout: 20 * time.Second}).Do(req)
 	if err != nil {
 		log.Printf("[bug-report] intake: GitHub request failed: %v", err)
@@ -314,6 +356,62 @@ func BugReportIntakeHandler(w http.ResponseWriter, r *http.Request) {
 
 	w.Header().Set("Content-Type", "application/json")
 	_ = json.NewEncoder(w).Encode(map[string]any{"ok": true, "issue": created.Number})
+}
+
+func setGitHubHeaders(req *http.Request, token string) {
+	req.Header.Set("Authorization", "Bearer "+token)
+	req.Header.Set("Accept", "application/vnd.github+json")
+	req.Header.Set("Content-Type", "application/json")
+	req.Header.Set("X-GitHub-Api-Version", "2022-11-28")
+}
+
+// uploadBugReportImages — 신고에 붙은 그림을 신고 저장소의 attachments/<신고ID>/N.<확장자> 로 올리고,
+// 이슈 본문에 넣을 줄을 돌려준다(그림이 없으면 빈 줄). 올리기에 실패한 그림은 장수만 적는다 — 이슈는 그래도 만든다.
+func uploadBugReportImages(token, repo string, report BugReport) string {
+	if len(report.Images) == 0 {
+		return ""
+	}
+	id := report.ID
+	if !reBugReportID.MatchString(id) { // 경로에 들어가므로 앱이 만든 형식만 쓴다
+		id = time.Now().Format("20060102-150405")
+	}
+	var lines []string
+	failed := 0
+	client := &http.Client{Timeout: 30 * time.Second}
+	for i, img := range report.Images {
+		ext, _ := bugReportImageExt(img) // 이미 확인한 그림
+		filePath := fmt.Sprintf("attachments/%s/%d.%s", id, i+1, ext)
+		payload, _ := json.Marshal(map[string]string{"message": "report " + id + " image " + fmt.Sprint(i+1), "content": img})
+		req, err := http.NewRequest(http.MethodPut, githubAPIBase+"/repos/"+repo+"/contents/"+filePath, bytes.NewReader(payload))
+		if err != nil {
+			failed++
+			continue
+		}
+		setGitHubHeaders(req, token)
+		resp, err := client.Do(req)
+		if err != nil {
+			log.Printf("[bug-report] intake: image upload failed: %v", err)
+			failed++
+			continue
+		}
+		var created struct {
+			Content struct {
+				HTMLURL string `json:"html_url"`
+			} `json:"content"`
+		}
+		_ = json.NewDecoder(resp.Body).Decode(&created)
+		resp.Body.Close()
+		if resp.StatusCode != http.StatusCreated || created.Content.HTMLURL == "" {
+			log.Printf("[bug-report] intake: image upload returned HTTP %d", resp.StatusCode)
+			failed++
+			continue
+		}
+		lines = append(lines, fmt.Sprintf("![그림 %d](%s?raw=true)", i+1, created.Content.HTMLURL))
+	}
+	if failed > 0 {
+		lines = append(lines, fmt.Sprintf("(그림 %d장 올리기 실패)", failed))
+	}
+	return "**그림**\n\n" + strings.Join(lines, "\n") + "\n"
 }
 
 // RetryPendingBugReports — 보내지 못하고 남아 있는 신고를 다시 보낸다 (실행 직후와 새 신고 뒤에 호출)
@@ -363,19 +461,27 @@ func BugReportHandler(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var body struct {
-		Message     string `json:"message"`
-		ClientError string `json:"clientError"`
-		Page        string `json:"page"`
+		Message     string   `json:"message"`
+		ClientError string   `json:"clientError"`
+		Page        string   `json:"page"`
+		Images      []string `json:"images"`
 	}
 	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
 		httpx.Error(w, http.StatusBadRequest, "Invalid JSON")
 		return
 	}
-	report := buildBugReport(body.Message, body.ClientError, body.Page)
+	if err := validBugReportImages(body.Images); err != nil {
+		httpx.Error(w, http.StatusBadRequest, "Invalid image: "+err.Error())
+		return
+	}
+	report := buildBugReport(body.Message, body.ClientError, body.Page, body.Images)
 
 	w.Header().Set("Content-Type", "application/json")
 	if r.URL.Query().Get("preview") == "1" {
-		_ = json.NewEncoder(w).Encode(map[string]any{"ok": true, "report": report})
+		// 그림 데이터는 길어서 미리보기에는 장수만 보인다
+		shown := report
+		shown.Images = nil
+		_ = json.NewEncoder(w).Encode(map[string]any{"ok": true, "report": shown, "images": len(report.Images)})
 		return
 	}
 	if report.Message == "" {
