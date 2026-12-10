@@ -20,6 +20,23 @@
 
 ---
 
+## <img src="docs/images/icons/smart_display.svg" width="18" height="18" align="absmiddle" alt="" /> 데모
+
+**찬송가 검색 → 가사 보기** — 진행 콘솔의 Hymns 탭에서 번호·제목으로 찾고, 곡을 누르면 가사가 나옵니다(오른쪽 `Display 전송` 으로 프로젝터에 띄움).
+
+![진행 콘솔: 주보 화면에서 Hymns 탭으로 옮겨 '주 하나님' 을 검색하고 79장 가사를 여는 모습](docs/readme/console.gif)
+
+**성경 찾기 · 번역판 비교** — 신약 → 요한복음 3장을 열고 `비교` 를 눌러 개역개정과 개역한글을 나란히 봅니다.
+
+![Scripture 탭: 요한복음 3장을 열고 비교 모드로 두 번역판을 나란히 보는 모습](docs/readme/bible.gif)
+
+<details>
+<summary><b>홈페이지 (easy-preparation.vercel.app)</b></summary>
+
+![홈페이지 첫 화면을 아래로 스크롤하는 모습](docs/readme/landing.gif)
+
+</details>
+
 ## <img src="docs/images/icons/auto_awesome.svg" width="18" height="18" align="absmiddle" alt="" /> 무엇을 해 주나요
 
 <table>
@@ -108,6 +125,19 @@ iOS/Android Chrome에서 홈 화면에 추가하면 전체화면 앱으로 실�
 | **Linux · 서버** | [릴리즈](https://github.com/AwesomeYelim/easyPreparation/releases/latest) 의 `easyPreparation_server_linux_amd64` 실행 → 브라우저로 `http://<IP>:8080` |
 
 새 버전이 나오면 앱 위쪽에 **업데이트 배너**가 뜹니다.
+
+### 소스에서 실행하기
+
+Go 1.26+, Node.js 22, Ghostscript 가 필요합니다.
+
+```shell
+git clone https://github.com/AwesomeYelim/easyPreparation.git
+cd easyPreparation
+cd ui && npm install && cd ..
+make dev          # Go 서버 :8080 + Next.js 개발 서버 :3000 을 함께 띄움
+```
+
+브라우저로 `http://localhost:3000` 을 엽니다. 설정 파일·환경변수(`EASYPREP_DATA_DIR`, `NEXT_PUBLIC_API_BASE_URL` 등)·빌드 명령은 아래 **개발자 문서 → 개발 환경 · 실행** 에 있습니다. OBS·YouTube 연동은 각각 `config/obs.json`, `config/google_oauth.json` 이 있어야 동작합니다.
 
 ## <img src="docs/images/icons/checklist.svg" width="18" height="18" align="absmiddle" alt="" /> 기능과 플랜
 
