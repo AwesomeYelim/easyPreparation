@@ -349,7 +349,9 @@ function applyFont(fontKey) {
 /* ───── WebSocket ───── */
 function connect() {
   const proto = location.protocol === 'https:' ? 'wss' : 'ws';
-  ws = new WebSocket(proto + '://' + location.host + '/ws');
+  // 따로 띄운 창만 "Display 창"으로 알린다 — OBS 소스·미리보기 iframe 은 빼야 앱이 창을 다시 열 수 있다
+  const asWindow = !window.obsstudio && window.top === window;
+  ws = new WebSocket(proto + '://' + location.host + '/ws' + (asWindow ? '?client=display' : ''));
   ws.onopen = () => {
     console.log('[Display] WS 연결됨');
     reconnectDelay = 2000;
