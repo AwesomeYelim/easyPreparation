@@ -532,6 +532,7 @@ function expandHymnSubPages(item) {
 
 /* ───── 키보드 / 네비게이션 ───── */
 function reportPosition() {
+  if (window.top !== window) return; // iframe 미리보기(폰 리모컨)는 위치를 보고하지 않는다 — 방송 화면(OBS 소스)만 서버 위치를 정한다
   if (ws && ws.readyState === WebSocket.OPEN) {
     ws.send(JSON.stringify({type:'position', idx:idx, subPageIdx:subPageIdx, subPageTotal:subPages.length}));
   }

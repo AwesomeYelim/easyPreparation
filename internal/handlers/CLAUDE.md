@@ -47,6 +47,7 @@
 - `/display/stage` — 무대 모니터용 (현재 슬라이드 대형 표시 + 우측 다음 항목 패널 + 하단 경과 타이머)
 - 상태 영속화: `data/display_state.json`
 - 위치 보고(`position`)는 새 슬라이드가 화면에 뜬 뒤(페이드가 끝난 뒤)에 보낸다 — 서버가 그 보고로 OBS 를 모니터 씬으로 돌리므로, 먼저 보내면 이전 슬라이드가 방송에 잡힌다. 쪽을 지정해 바로 이동하는 경로(`handleNavigate` jump)는 아직 교체 전에 보고한다
+- 위치 보고는 OBS 소스 화면 하나만 서버 위치로 쓴다(`positionAuthoritative`). 따로 띄운 창(`?client=display`)은 OBS 소스가 없을 때만, iframe 미리보기(폰 리모컨)는 보고하지 않는다 — 화면마다 교회소식 쪽 수가 달라 위치가 엇갈리던 문제
 - 교회소식은 `/display` 가 실제로 그려 본 높이로 쪽을 나눈다(`paginateNotice`). preview·stage 화면은 나누지 않는다
 
 ## DisplayConfig (`displayConfigHandlers.go`)

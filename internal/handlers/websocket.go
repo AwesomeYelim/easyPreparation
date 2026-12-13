@@ -19,9 +19,10 @@ var upgrader = websocket.Upgrader{
 
 // 커넥션별 write mutex — gorilla/websocket은 동시 쓰기 불가
 type wsClient struct {
-	conn    *websocket.Conn
-	mu      sync.Mutex
-	display bool // 따로 띄운 /display 창 (OBS 소스·미리보기 iframe 은 제외, 접속 주소 ?client=display)
+	conn     *websocket.Conn
+	mu       sync.Mutex
+	display  bool // 따로 띄운 /display 창 (OBS 소스·미리보기 iframe 은 제외, 접속 주소 ?client=display)
+	reported bool // position 을 한 번이라도 보고한 /display 화면
 }
 
 var clients = make(map[*websocket.Conn]*wsClient)
@@ -52,6 +53,25 @@ func DisplayWindowOpen() bool {
 		}
 	}
 	return false
+}
+
+// positionAuthoritative — 이 화면의 position 보고를 서버 위치로 쓸지.
+// /display 화면이 여럿(OBS 소스 + 따로 띄운 창)이면 교회소식처럼 창 높이에 따라 쪽 수가 달라지는 항목에서
+// 서로 다른 위치를 보고해 OBS 씬 전환이 두 번 나가거나 한 박자 밀린다. 방송 화면인 OBS 소스가 있으면 그것만 따른다.
+// 따로 띄운 창은 OBS 소스(display=false 인 보고 화면)가 하나도 없을 때만 위치를 정한다.
+func positionAuthoritative(c *wsClient) bool {
+	clientsMu.Lock()
+	defer clientsMu.Unlock()
+	c.reported = true
+	if !c.display {
+		return true
+	}
+	for _, o := range clients {
+		if o != c && o.reported && !o.display {
+			return false
+		}
+	}
+	return true
 }
 
 func removeClient(conn *websocket.Conn) {
@@ -118,7 +138,7 @@ func WebSocketHandler(w http.ResponseWriter, r *http.Request) {
 		var data map[string]interface{}
 		if json.Unmarshal(msg, &data) == nil {
 			msgType, _ := data["type"].(string)
-			if msgType == "position" {
+			if msgType == "position" && positionAuthoritative(wsc) {
 				if idxFloat, ok := data["idx"].(float64); ok {
 					newIdx := int(idxFloat)
 					subPage := 0
