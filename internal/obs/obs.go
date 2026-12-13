@@ -64,6 +64,7 @@ type Manager struct {
 	fadeCancel   chan struct{} // 현재 fadeBack 타이머 취소용
 	loopStarted  bool          // connectLoop 고루틴 실행 여부
 	onConnect    func()        // OBS 연결 성공 시 호출되는 훅
+	refreshOnce  sync.Once     // 앱 실행 후 첫 연결 때 브라우저 소스를 한 번 새로고침
 }
 
 // SetOnConnectHook — OBS 연결 성공 직후 실행될 콜백 등록 (YouTube 스트림 키 동기화 등)
@@ -171,15 +172,26 @@ func (m *Manager) SwitchScene(title string) {
 	}
 
 	go func() {
-		params := scenes.NewSetCurrentProgramSceneParams().WithSceneName(sceneName)
-		_, err := client.Scenes.SetCurrentProgramScene(params)
-		if err != nil {
+		if err := setProgramScene(client, sceneName); err != nil {
 			log.Printf("[obs] 씬 전환 실패 (%s → %s): %v", title, sceneName, err)
 			m.revertScene(sceneName, prev)
 			return
 		}
 		log.Printf("[obs] 씬 전환: %s → %s", title, sceneName)
 	}()
+}
+
+// setProgramScene — 씬 전환 요청. 응답이 없거나(타임아웃) 실패하면 한 번 더 보낸다.
+// 한 번 놓친 전환은 다음 순서 이동 전까지 아무도 다시 보내지 않으므로 여기서 바로 재시도한다.
+func setProgramScene(client *goobs.Client, sceneName string) error {
+	params := scenes.NewSetCurrentProgramSceneParams().WithSceneName(sceneName)
+	_, err := client.Scenes.SetCurrentProgramScene(params)
+	if err == nil {
+		return nil
+	}
+	log.Printf("[obs] 씬 전환 재시도 (%s): %v", sceneName, err)
+	_, err = client.Scenes.SetCurrentProgramScene(params)
+	return err
 }
 
 // claimScene — 전환 요청을 보내기 전에 currentScene 을 목표 씬으로 바꾼다. 이미 그 씬이면 false.
@@ -226,8 +238,7 @@ func (m *Manager) SwitchSceneEarly(title string) int {
 	}
 
 	go func() {
-		params := scenes.NewSetCurrentProgramSceneParams().WithSceneName(sceneName)
-		if _, err := client.Scenes.SetCurrentProgramScene(params); err != nil {
+		if err := setProgramScene(client, sceneName); err != nil {
 			log.Printf("[obs] 선전환 실패 (%s → %s): %v", title, sceneName, err)
 			m.revertScene(sceneName, prev)
 			return
@@ -268,9 +279,7 @@ func (m *Manager) SetSceneDirect(sceneName string) {
 	}
 
 	go func() {
-		params := scenes.NewSetCurrentProgramSceneParams().WithSceneName(sceneName)
-		_, err := client.Scenes.SetCurrentProgramScene(params)
-		if err != nil {
+		if err := setProgramScene(client, sceneName); err != nil {
 			log.Printf("[obs] SetSceneDirect 실패 (%s): %v", sceneName, err)
 			m.revertScene(sceneName, prev)
 			return
@@ -1518,12 +1527,26 @@ func (m *Manager) connectLoop() {
 	}
 }
 
+// refreshBrowserSources — 앱이 만든 브라우저 소스(EP_Display·EP_Overlay)를 캐시 없이 다시 불러온다 (OBS 속성 창의 "새로고침" 버튼)
+func (m *Manager) refreshBrowserSources(client *goobs.Client) {
+	for _, name := range []string{"EP_Display", "EP_Overlay"} {
+		params := inputs.NewPressInputPropertiesButtonParams().WithInputName(name).WithPropertyName("refreshnocache")
+		if _, err := client.Inputs.PressInputPropertiesButton(params); err != nil {
+			log.Printf("[obs] 브라우저 소스 새로고침 실패 (%s): %v", name, err)
+			continue
+		}
+		log.Printf("[obs] 브라우저 소스 새로고침: %s", name)
+	}
+}
+
 // tryConnect — OBS WebSocket 연결 시도
 func (m *Manager) tryConnect() {
 	var opts []goobs.Option
 	if m.config.Password != "" {
 		opts = append(opts, goobs.WithPassword(m.config.Password))
 	}
+	// 응답 없는 요청이 기본 10초를 기다리며 전환 상태를 붙들지 않게 — 3초 뒤 실패로 돌려 재시도·되돌리기가 돌게 한다
+	opts = append(opts, goobs.WithResponseTimeout(3*time.Second))
 
 	// Windows에서 localhost가 [::1](IPv6)로 resolve되어 OBS(IPv4) 연결 실패하는 문제 방지
 	host := strings.Replace(m.config.Host, "localhost", "127.0.0.1", 1)
@@ -1549,6 +1572,10 @@ func (m *Manager) tryConnect() {
 	m.mu.Unlock()
 
 	log.Printf("[obs] OBS 연결 성공 (현재 씬: %s)", resp.CurrentProgramSceneName)
+
+	// OBS 의 브라우저 소스는 OBS 를 다시 켜기 전까지 처음 받은 화면 코드를 그대로 쓴다. 앱을 새 코드로 다시 켰을 때
+	// 화면도 같이 새 코드가 되도록, 앱 실행 후 첫 연결에서 한 번만 새로고침한다 (OBS 재연결마다 하지는 않는다)
+	m.refreshOnce.Do(func() { go m.refreshBrowserSources(client) })
 
 	if hook != nil {
 		go hook()

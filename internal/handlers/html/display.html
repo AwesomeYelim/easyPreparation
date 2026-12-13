@@ -566,13 +566,22 @@ document.addEventListener('keydown', (e) => {
 // 더블 버퍼: 다음 슬라이드를 숨은 레이어에 그리고, 이미지(악보·교독문·배경 사진)를
 // 다 받아 decode 한 뒤에 한 번에 바꾼다. 덜 그려진 화면이 OBS 에 잡히는 깜빡임과
 // 배경 없이 글자만 떴다가 사진이 툭 튀는 현상을 대기 없이 막는다.
+// OBS 가 camera 씬일 때 이 화면(EP_Display 소스)은 숨겨진다. 숨겨진 페이지는 Chromium 이 rAF 를 멈추고 타이머를 1초 이상으로
+// 늦추므로, 페이드·이미지 대기 뒤에 보고하면 위치 보고가 몇 초씩 늦고(camera → monitor 전환 지연), 페이드는 씬이 바뀐 뒤에야
+// 시작돼 "배경만 보이는" 구간이 생긴다. 숨겨져 있으면 아무도 보지 않으니 기다리지 않고 바로 바꾸고 바로 보고한다.
+var obsVisible = true;
+window.addEventListener('obsSourceVisibleChanged', function(e) { obsVisible = !!(e.detail && e.detail.visible); });
+function displayHidden() { return document.hidden || !obsVisible; }
+
 var renderSeq = 0;
 function renderItem(item, pageIdx) {
   var seq = ++renderSeq;
   var next = document.createElement('div');
   next.className = 'slide-layer';
   _doRenderItem(item, pageIdx, next);
-  waitImagesReady(next, 1500).then(function() {
+  var ready = waitImagesReady(next, 1500);
+  if (displayHidden()) ready = Promise.resolve(); // decode 는 뒤에서 계속된다
+  ready.then(function() {
     if (seq !== renderSeq) return; // 연타 — 더 최근 렌더가 있으면 버림
     var fadeMs = swapLayer(next);
     // 페이드가 끝난 뒤에 보고 — 보고를 받은 서버가 OBS 씬을 이 화면으로 돌리므로, 바뀌는 중인 화면이 방송에 잡히지 않게 한다
@@ -597,7 +606,7 @@ function swapLayer(next) {
   cur.parentNode.insertBefore(next, cur.nextSibling);
   next.id = 'slide';
   var stale = document.querySelectorAll('.slide-layer:not(#slide)');
-  if (instant) {
+  if (instant || displayHidden()) { // 숨겨져 있으면 rAF 가 돌지 않아 페이드가 씬이 바뀐 뒤에 시작된다 — 바로 바꾼다
     next.style.transition = 'none';
     next.classList.add('visible');
     stale.forEach(function(el) { el.remove(); });
