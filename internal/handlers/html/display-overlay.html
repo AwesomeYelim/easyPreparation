@@ -135,6 +135,27 @@ let slides = [];
 let idx = 0;
 let subPages = [];
 let subPageIdx = 0;
+// OBS 씬 매핑 — display 씬(monitor)에 매핑된 항목은 자막을 그리지 않는다.
+// 그 항목의 자막은 방송에 보일 일이 없고, 보이는 순간은 씬이 바뀌는 틈(camera 위에 잠깐 떴다 사라짐)뿐이다.
+let sceneMap = {};
+let displayScene = '';
+
+async function loadSceneMapping() {
+  try {
+    const res = await fetch('/api/obs/scene-mapping');
+    if (!res.ok) return;
+    const data = await res.json();
+    sceneMap = data.mapping || {};
+    displayScene = data.displayScene || '';
+  } catch(e) {}
+}
+
+function isDisplaySceneItem(item) {
+  if (!displayScene) return false;
+  // lyrics_display 항목은 항상 "찬양" 매핑 기준 (서버 navigateTargetTitle 과 동일)
+  const key = (item.info || '') === 'lyrics_display' ? '찬양' : (item.title || '');
+  return sceneMap[key] === displayScene;
+}
 
 async function restoreStateFromServer() {
   try {
@@ -310,6 +331,12 @@ function renderLyricsItem(item, pageIdx) {
   const bibleRef = item.bibleRef || '';
   const lyricsMap = item.lyricsMap || [];
 
+  if (isDisplaySceneItem(item)) {
+    slide.className = '';
+    slide.innerHTML = '';
+    return;
+  }
+
   slide.className = 'visible';
 
   // 0. 말씀
@@ -463,7 +490,7 @@ async function applyOverlayConfig(cfg) {
   } catch(e) {}
 }
 
-applyOverlayConfig().finally(() => connect());
+Promise.all([applyOverlayConfig(), loadSceneMapping()]).finally(() => connect());
 </script>
 </body>
 </html>
