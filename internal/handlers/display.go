@@ -269,20 +269,29 @@ func navigateTargetTitle(payload map[string]interface{}) string {
 	orderMu.RLock()
 	defer orderMu.RUnlock()
 
-	target := -1
+	target, step := -1, 0
 	switch dir {
 	case "next":
 		if !(currentSubPageTotal > 1 && currentSubPageIdx < currentSubPageTotal-1) {
-			target = currentIdx + 1
+			target, step = currentIdx+1, 1
 		}
 	case "prev":
 		if !(currentSubPageTotal > 1 && currentSubPageIdx > 0) {
-			target = currentIdx - 1
+			target, step = currentIdx-1, -1
 		}
 	case "jump":
 		if i, ok := payload["idx"].(int); ok {
 			target = i
 		}
+	}
+	// 숨김·pdf_only 항목은 Display 가 건너뛰므로 예측도 같이 건너뛴다 (display.html showSlide 와 같은 규칙)
+	for step != 0 && target >= 0 && target < len(currentOrder) {
+		hidden, _ := currentOrder[target]["hidden"].(bool)
+		info, _ := currentOrder[target]["info"].(string)
+		if !hidden && info != "pdf_only" {
+			break
+		}
+		target += step
 	}
 	if target < 0 || target >= len(currentOrder) {
 		return ""

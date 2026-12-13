@@ -25,7 +25,7 @@ import (
 
 // Config — config/obs.json 구조
 type Config struct {
-	Host         string            `json:"host"`         // "localhost:4455"
+	Host         string            `json:"host"` // "localhost:4455"
 	Password     string            `json:"password"`
 	Scenes       map[string]string `json:"scenes"`       // "찬송" → "camera"
 	Presets      map[string]int    `json:"presets"`      // "찬송" → PTZ 프리셋 번호 (1~9)
@@ -62,8 +62,8 @@ type Manager struct {
 	transitionMs int // OBS 에 설정된 현재 전환 길이 (선전환 때 읽어 둔 값)
 	stopCh       chan struct{}
 	fadeCancel   chan struct{} // 현재 fadeBack 타이머 취소용
-	loopStarted  bool         // connectLoop 고루틴 실행 여부
-	onConnect    func()       // OBS 연결 성공 시 호출되는 훅
+	loopStarted  bool          // connectLoop 고루틴 실행 여부
+	onConnect    func()        // OBS 연결 성공 시 호출되는 훅
 }
 
 // SetOnConnectHook — OBS 연결 성공 직후 실행될 콜백 등록 (YouTube 스트림 키 동기화 등)
@@ -163,11 +163,10 @@ func (m *Manager) SwitchScene(title string) {
 		return // 매핑 없는 항목은 씬 전환 안 함
 	}
 
-	// 이미 같은 씬이면 스킵
-	m.mu.RLock()
-	current := m.currentScene
-	m.mu.RUnlock()
-	if current == sceneName {
+	// 이미 같은 씬이면 스킵. OBS 응답(느리면 1초 넘게)을 기다리지 않고 전환 중 상태를 먼저 적어 두어,
+	// 응답 전에 들어오는 다음 전환이 같은 씬으로 또 요청하지 않게 한다 (실패하면 되돌림)
+	prev, ok := m.claimScene(sceneName)
+	if !ok {
 		return
 	}
 
@@ -176,13 +175,32 @@ func (m *Manager) SwitchScene(title string) {
 		_, err := client.Scenes.SetCurrentProgramScene(params)
 		if err != nil {
 			log.Printf("[obs] 씬 전환 실패 (%s → %s): %v", title, sceneName, err)
+			m.revertScene(sceneName, prev)
 			return
 		}
-		m.mu.Lock()
-		m.currentScene = sceneName
-		m.mu.Unlock()
 		log.Printf("[obs] 씬 전환: %s → %s", title, sceneName)
 	}()
+}
+
+// claimScene — 전환 요청을 보내기 전에 currentScene 을 목표 씬으로 바꾼다. 이미 그 씬이면 false.
+func (m *Manager) claimScene(sceneName string) (prev string, ok bool) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if m.currentScene == sceneName {
+		return "", false
+	}
+	prev = m.currentScene
+	m.currentScene = sceneName
+	return prev, true
+}
+
+// revertScene — 전환 요청이 실패했을 때, 그 사이 다른 전환이 없었다면 이전 씬으로 되돌린다
+func (m *Manager) revertScene(sceneName, prev string) {
+	m.mu.Lock()
+	if m.currentScene == sceneName {
+		m.currentScene = prev
+	}
+	m.mu.Unlock()
 }
 
 // SwitchSceneEarly — 지금 방송 중인 display 씬을 벗어나는 전환이면 OBS 를 바로 전환하고, Display 가 화면 교체를 미뤄야 할
@@ -202,16 +220,18 @@ func (m *Manager) SwitchSceneEarly(title string) int {
 	if !connected || client == nil || current != m.config.DisplayScene || sceneName == current {
 		return 0
 	}
+	prev, ok := m.claimScene(sceneName)
+	if !ok {
+		return 0
+	}
 
 	go func() {
 		params := scenes.NewSetCurrentProgramSceneParams().WithSceneName(sceneName)
 		if _, err := client.Scenes.SetCurrentProgramScene(params); err != nil {
 			log.Printf("[obs] 선전환 실패 (%s → %s): %v", title, sceneName, err)
+			m.revertScene(sceneName, prev)
 			return
 		}
-		m.mu.Lock()
-		m.currentScene = sceneName
-		m.mu.Unlock()
 		log.Printf("[obs] 선전환: %s → %s (display 갱신 전)", title, sceneName)
 		// 다음 전환의 대기 시간용으로 OBS 의 현재 전환 길이를 읽어 둔다
 		if t, err := client.Transitions.GetCurrentSceneTransition(); err == nil && t.TransitionDuration > 0 {
@@ -242,17 +262,19 @@ func (m *Manager) SetSceneDirect(sceneName string) {
 	if !connected || client == nil {
 		return
 	}
+	prev, ok := m.claimScene(sceneName)
+	if !ok {
+		return
+	}
 
 	go func() {
 		params := scenes.NewSetCurrentProgramSceneParams().WithSceneName(sceneName)
 		_, err := client.Scenes.SetCurrentProgramScene(params)
 		if err != nil {
 			log.Printf("[obs] SetSceneDirect 실패 (%s): %v", sceneName, err)
+			m.revertScene(sceneName, prev)
 			return
 		}
-		m.mu.Lock()
-		m.currentScene = sceneName
-		m.mu.Unlock()
 		log.Printf("[obs] SetSceneDirect → %s", sceneName)
 	}()
 }
@@ -484,7 +506,9 @@ func (m *Manager) rawWSDial() (*websocket.Conn, error) {
 		return nil, fmt.Errorf("Identify 전송 실패: %w", err)
 	}
 
-	var identified struct{ Op int `json:"op"` }
+	var identified struct {
+		Op int `json:"op"`
+	}
 	if err := conn.ReadJSON(&identified); err != nil || identified.Op != 2 {
 		conn.Close()
 		return nil, fmt.Errorf("OBS 인증 실패")
