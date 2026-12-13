@@ -7,12 +7,11 @@ import TemplateSelector from "./components/TemplateSelector";
 import { useState, useEffect, useRef } from "react";
 import { WorshipType, userInfoState, worshipOrderState, displayPanelOpenState } from "@/recoilState";
 import { WorshipOrderItem } from "@/types";
-import { apiClient, openDisplayWindow } from "@/lib/apiClient";
+import { apiClient } from "@/lib/apiClient";
 import toast from "react-hot-toast";
 import { useRecoilState, useRecoilValue, useSetRecoilState } from "recoil";
 import { ResultPart } from "./components/ResultPage";
 import { useWS } from "@/components/WebSocketProvider";
-import ConfirmModal from "@/components/ConfirmModal";
 
 export default function Bulletin() {
   const [selectedWorshipType, setSelectedWorshipTypeRaw] = useState<WorshipType>(() => {
@@ -45,8 +44,6 @@ export default function Bulletin() {
   const [wsLogs, setWsLogs] = useState<string[]>([]);
   const [displayLoading, setDisplayLoading] = useState(false);
   const [displayProgress, setDisplayProgress] = useState("");
-  // 순서가 너무 적을 때 전송 확인 대기 중인 순서 (null = 모달 닫힘)
-  const [pendingSend, setPendingSend] = useState<WorshipOrderItem[] | null>(null);
   const msgQueueRef = useRef<string[]>([]);
   const timerRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const lastMsgRef = useRef("");
@@ -157,6 +154,7 @@ export default function Bulletin() {
     }
   };
 
+  // 확인 창·Display 창 자동 열기 없이 바로 보낸다 (사용자 12-13). Display 창은 순서 패널의 "Display 새 창으로 열기" 로 연다
   const sendToDisplay = async () => {
     const processedInfo = processSelectedInfo(selectedInfo);
     if (processedInfo.length === 0) {
@@ -164,16 +162,25 @@ export default function Bulletin() {
       setDisplayPanelOpen(true);
       return;
     }
-    if (processedInfo.length <= 3) {
-      setPendingSend(processedInfo);
-      return;
-    }
     await doSendToDisplay(processedInfo);
   };
 
+  // Ctrl+Enter(맥은 Cmd+Enter) — 프로젝터에 보내기. 입력칸 안에서도 동작한다 (Enter 단독과 겹치지 않음)
+  const sendRef = useRef(sendToDisplay);
+  sendRef.current = sendToDisplay;
+  useEffect(() => {
+    const handler = (e: KeyboardEvent) => {
+      if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) {
+        e.preventDefault();
+        sendRef.current();
+      }
+    };
+    window.addEventListener("keydown", handler);
+    return () => window.removeEventListener("keydown", handler);
+  }, []);
+
   const doSendToDisplay = async (processedInfo: WorshipOrderItem[]) => {
     setDisplayPanelOpen(true);
-    openDisplayWindow();
     try {
       setDisplayLoading(true);
       setDisplayProgress("예배 순서 전송 중...");
@@ -299,7 +306,7 @@ export default function Bulletin() {
             </button>
             <button
               onClick={sendToDisplay}
-              title="예배 순서를 프로젝터 화면에 전송합니다"
+              title="예배 순서를 프로젝터 화면에 전송합니다 (Ctrl+Enter)"
               className="flex items-center gap-2 bg-electric-blue text-white px-3 sm:px-5 h-9 rounded-lg font-bold text-sm shadow-sm shadow-electric-blue/30 hover:bg-secondary transition-all active:scale-[0.98] whitespace-nowrap flex-1 sm:flex-none justify-center"
             >
               <svg width="16" height="16" viewBox="0 0 16 16" fill="none" xmlns="http://www.w3.org/2000/svg" className="hidden sm:block flex-shrink-0">
@@ -349,17 +356,6 @@ export default function Bulletin() {
           <ResultPart selectedItems={selectedInfo} />
         </div>
       </div>
-      <ConfirmModal
-        open={pendingSend !== null}
-        message={`예배 순서가 ${pendingSend?.length ?? 0}개뿐입니다. 정말 전송하시겠습니까?`}
-        confirmLabel="전송"
-        onConfirm={() => {
-          const items = pendingSend;
-          setPendingSend(null);
-          if (items) doSendToDisplay(items);
-        }}
-        onCancel={() => setPendingSend(null)}
-      />
     </div>
   );
 }
