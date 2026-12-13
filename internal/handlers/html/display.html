@@ -579,9 +579,9 @@ function renderItem(item, pageIdx) {
   var next = document.createElement('div');
   next.className = 'slide-layer';
   _doRenderItem(item, pageIdx, next);
-  var ready = waitImagesReady(next, 1500);
-  if (displayHidden()) ready = Promise.resolve(); // decode 는 뒤에서 계속된다
-  ready.then(function() {
+  // 숨겨져 있어도 이미지는 기다린다 — 안 기다리면 OBS 가 monitor 로 바뀐 순간 글자만 있고 배경 사진이 늦게 들어온다.
+  // decode 는 타이머가 아니라 숨김 상태에서도 늦어지지 않는다 (1500ms 상한만 타이머)
+  waitImagesReady(next, 1500).then(function() {
     if (seq !== renderSeq) return; // 연타 — 더 최근 렌더가 있으면 버림
     var fadeMs = swapLayer(next);
     // 페이드가 끝난 뒤에 보고 — 보고를 받은 서버가 OBS 씬을 이 화면으로 돌리므로, 바뀌는 중인 화면이 방송에 잡히지 않게 한다
