@@ -7,7 +7,7 @@ import TemplateSelector from "./components/TemplateSelector";
 import { useState, useEffect, useRef } from "react";
 import { WorshipType, userInfoState, worshipOrderState, displayPanelOpenState } from "@/recoilState";
 import { WorshipOrderItem } from "@/types";
-import { apiClient } from "@/lib/apiClient";
+import { apiClient, openDisplayWindow } from "@/lib/apiClient";
 import toast from "react-hot-toast";
 import { useRecoilState, useRecoilValue, useSetRecoilState } from "recoil";
 import { ResultPart } from "./components/ResultPage";
@@ -154,7 +154,7 @@ export default function Bulletin() {
     }
   };
 
-  // 확인 창·Display 창 자동 열기 없이 바로 보낸다 (사용자 12-13). Display 창은 순서 패널의 "Display 새 창으로 열기" 로 연다
+  // 확인 창 없이 바로 보낸다 (사용자 12-13). Display 창은 OBS 소스 등 Display 화면이 하나도 안 붙어 있을 때만 열린다 (서버가 판단)
   const sendToDisplay = async () => {
     const processedInfo = processSelectedInfo(selectedInfo);
     if (processedInfo.length === 0) {
@@ -181,6 +181,7 @@ export default function Bulletin() {
 
   const doSendToDisplay = async (processedInfo: WorshipOrderItem[]) => {
     setDisplayPanelOpen(true);
+    openDisplayWindow();
     try {
       setDisplayLoading(true);
       setDisplayProgress("예배 순서 전송 중...");
