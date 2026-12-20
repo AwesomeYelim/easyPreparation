@@ -255,7 +255,7 @@ function V10Inside({ data }) {
       <div style={{
         flex: 1.15, padding: "60px 50px 40px",
         display: "flex", flexDirection: "column",
-        background: v10Styles.bg,
+        background: v10Styles.bg, overflow: "hidden", minHeight: 0,
       }}>
         <div style={{
           display: "flex", alignItems: "baseline", justifyContent: "space-between",

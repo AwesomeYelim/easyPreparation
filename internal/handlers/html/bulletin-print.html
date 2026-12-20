@@ -51,17 +51,28 @@ body{width:1200px;margin:0 auto;background:#1a1a1a;font-family:'Noto Serif KR','
   await document.fonts.ready;
   await new Promise(function(r){ setTimeout(r, 600); });
 
-  // 콘텐츠가 848px를 넘치면 폰트 축소로 맞춤 (transform scale 대신)
-  // 레이아웃(width 1200px, 좌우 반반)이 절대 깨지지 않음
-  ['outside','inside'].forEach(function(id) {
-    var wrap = document.getElementById(id);
-    var cvs = wrap && wrap.firstElementChild;
-    if (!cvs) return;
-    var fontSize = 100;
-    for (var attempt = 0; attempt < 10; attempt++) {
-      if (cvs.scrollHeight <= 852) break;
-      fontSize -= 5;
-      cvs.style.fontSize = fontSize + '%%';
+  // 내용이 칸(overflow:hidden)을 넘치면 그 칸만 zoom 으로 줄여 맞춘다. 안쪽 칸부터.
+  // 시안의 글자 크기가 px 라 상위 font-size 축소는 먹지 않고, 칸이 잘라 버려 바깥에서는 넘침이 보이지 않는다
+  // (교회소식 13건·순서 17개에서 5·9·10 시안의 아래가 잘리던 문제). 1200×848 캔버스 자체는 줄이지 않는다.
+  // 줄일지는 흐름 안의 자식 아래끝으로 정한다 — 장식용 absolute 요소(잎·큰 숫자·도장)는 일부러 칸 밖으로 내놓은 것이라 뺀다.
+  // 얼마나 줄일지는 scrollHeight/clientHeight 로 잰다 (zoom 을 걸어도 둘 다 같은 단위라 수렴한다)
+  function overflowBelow(el) {
+    var cs = getComputedStyle(el);
+    var limit = el.getBoundingClientRect().bottom - parseFloat(cs.paddingBottom) - parseFloat(cs.borderBottomWidth);
+    var bottom = -Infinity;
+    for (var c = el.firstElementChild; c; c = c.nextElementSibling) {
+      var ccs = getComputedStyle(c);
+      if (ccs.position === 'absolute' || ccs.position === 'fixed') continue;
+      bottom = Math.max(bottom, c.getBoundingClientRect().bottom + parseFloat(ccs.marginBottom));
+    }
+    return bottom - limit;
+  }
+  Array.prototype.slice.call(document.querySelectorAll('.spread > * *')).reverse().forEach(function(el) {
+    if (getComputedStyle(el).overflow !== 'hidden' || overflowBelow(el) <= 1) return;
+    var zoom = 1;
+    while (el.scrollHeight > el.clientHeight + 1 && zoom > 0.6) {
+      zoom -= 0.05;
+      el.style.zoom = zoom;
     }
   });
 
