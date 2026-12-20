@@ -84,7 +84,7 @@ func removeClient(conn *websocket.Conn) {
 func (c *wsClient) safeWrite(msg []byte) error {
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	_ = c.conn.SetWriteDeadline(time.Now().Add(5 * time.Second))
+	_ = c.conn.SetWriteDeadline(time.Now().Add(2 * time.Second)) // 막힌 화면은 2초 뒤 끊는다 (끊긴 화면은 스스로 다시 붙는다)
 	return c.conn.WriteMessage(websocket.TextMessage, msg)
 }
 
@@ -211,16 +211,29 @@ func broadcastTo(msgBytes []byte, except *websocket.Conn) {
 	}
 	clientsMu.Unlock()
 
-	var failed []*websocket.Conn
+	// 화면마다 동시에 쓴다. 차례로 쓰면 한 화면(편집 중이라 바쁜 앱 창 등)이 막혔을 때 그 뒤 화면들 — OBS 의 Display 포함 — 이
+	// 쓰기 제한 시간만큼 통째로 늦어진다 (12-20 실측: 순서 이동이 OBS 화면에 5초 늦게 닿음). 같은 화면 안의 순서는 safeWrite 의 뮤텍스가 지킨다
+	var (
+		failed   []*websocket.Conn
+		failedMu sync.Mutex
+		wg       sync.WaitGroup
+	)
 	for _, c := range snapshot {
 		if c.conn == except {
 			continue
 		}
-		if err := c.safeWrite(msgBytes); err != nil {
-			c.conn.Close()
-			failed = append(failed, c.conn)
-		}
+		wg.Add(1)
+		go func(c *wsClient) {
+			defer wg.Done()
+			if err := c.safeWrite(msgBytes); err != nil {
+				c.conn.Close()
+				failedMu.Lock()
+				failed = append(failed, c.conn)
+				failedMu.Unlock()
+			}
+		}(c)
 	}
+	wg.Wait()
 
 	if len(failed) > 0 {
 		clientsMu.Lock()
