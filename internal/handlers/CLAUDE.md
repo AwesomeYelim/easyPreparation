@@ -48,7 +48,8 @@
 - 상태 영속화: `data/display_state.json`
 - 위치 보고(`position`)는 새 슬라이드가 화면에 뜬 뒤(페이드가 끝난 뒤)에 보낸다 — 서버가 그 보고로 OBS 를 모니터 씬으로 돌리므로, 먼저 보내면 이전 슬라이드가 방송에 잡힌다. 쪽 넘김·쪽 지정 이동도 `renderItem` 이 새 쪽을 띄운 뒤에만 보고한다(12-13)
 - 위치 보고는 OBS 소스 화면 하나만 서버 위치로 쓴다(`positionAuthoritative`). 따로 띄운 창(`?client=display`)은 OBS 소스가 없을 때만, iframe 미리보기(폰 리모컨)는 보고하지 않는다 — 화면마다 교회소식 쪽 수가 달라 위치가 엇갈리던 문제
-- OBS 가 camera 씬이면 `EP_Display` 페이지는 숨겨져 Chromium 이 rAF 를 멈추고 타이머를 1초 단위로 늦춘다. `displayHidden()`(document.hidden·obsSourceVisibleChanged) 이면 페이드·이미지 대기 없이 바로 바꾸고 바로 보고한다. OBS 안의 화면 코드는 OBS 재시작 또는 앱 첫 연결의 새로고침 때만 바뀐다
+- 현재 씬에 없는 브라우저 소스는 OBS 가 그리지도 깨우지도 않는다(rAF 정지, 타이머 1초 지연, 프레임 전달 없음). 그래서 교체·보고 경로에 rAF·타이머를 쓰지 않고(12-20), `EP_Display`·`EP_Overlay` 를 양쪽 씬에 둔다(`internal/obs/CLAUDE.md`). 숨김 판정 코드(document.hidden·obsSourceVisibleChanged·rAF 하트비트)는 OBS 안에서 하나도 안 잡혀 삭제함. OBS 안의 화면 코드는 OBS 재시작 또는 앱 첫 연결의 새로고침 때만 바뀐다
+- 주보 시안 PDF(`bulletin-print.html`): 넘치는 칸(overflow:hidden)만 `zoom` 으로 5% 씩 줄인다(최저 60%). 시안 글자가 px 라 상위 font-size 축소는 먹지 않는다. 장식용 absolute 요소는 넘침 판정에서 뺀다
 - 교회소식은 `/display` 가 실제로 그려 본 높이로 쪽을 나눈다(`paginateNotice`). preview·stage 화면은 나누지 않는다
 
 ## DisplayConfig (`displayConfigHandlers.go`)
