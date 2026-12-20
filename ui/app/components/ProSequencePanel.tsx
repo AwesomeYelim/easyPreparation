@@ -42,7 +42,8 @@ export default function ProSequencePanel({ standalone = false }: ProSequencePane
   const [viewMode, setViewMode] = useState<"list" | "grid">("list");
   const gridRef = useRef<HTMLDivElement>(null);
   const [gridCellWidth, setGridCellWidth] = useState(120);
-  const [cameraMode, setCameraMode] = useState(false);
+  // 실제 OBS 씬에서 계산 — 로컬 상태로 들고 있으면 자동 전환·OBS 직접 조작 뒤에 버튼이 어긋나 한 번 눌러선 안 바뀐다
+  const cameraMode = obsStatus.connected && !!obsStatus.cameraScene && obsStatus.currentScene === obsStatus.cameraScene;
   // obs.json scenes + presets 맵 (title 기반, 서버 저장)
   const [obsSceneMapping, setObsSceneMapping] = useState<Record<string, string>>({});
   const [obsCameraScene, setObsCameraScene] = useState("camera");
@@ -115,9 +116,7 @@ export default function ProSequencePanel({ standalone = false }: ProSequencePane
 
   // --- Camera mode toggle (live override) ---
   const handleCameraToggle = useCallback(() => {
-    const newMode = !cameraMode;
-    setCameraMode(newMode);
-    apiClient.ptzSetSource(newMode ? "camera" : "slides");
+    apiClient.ptzSetSource(cameraMode ? "slides" : "camera");
   }, [cameraMode]);
 
   // --- Stream toggle ---

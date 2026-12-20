@@ -172,7 +172,7 @@ func (m *Manager) SwitchScene(title string) {
 	}
 
 	go func() {
-		if err := setProgramScene(client, sceneName); err != nil {
+		if err := m.setProgramScene(client, sceneName); err != nil {
 			log.Printf("[obs] 씬 전환 실패 (%s → %s): %v", title, sceneName, err)
 			m.revertScene(sceneName, prev)
 			return
@@ -183,11 +183,17 @@ func (m *Manager) SwitchScene(title string) {
 
 // setProgramScene — 씬 전환 요청. 응답이 없거나(타임아웃) 실패하면 한 번 더 보낸다.
 // 한 번 놓친 전환은 다음 순서 이동 전까지 아무도 다시 보내지 않으므로 여기서 바로 재시도한다.
-func setProgramScene(client *goobs.Client, sceneName string) error {
+func (m *Manager) setProgramScene(client *goobs.Client, sceneName string) error {
 	params := scenes.NewSetCurrentProgramSceneParams().WithSceneName(sceneName)
 	_, err := client.Scenes.SetCurrentProgramScene(params)
 	if err == nil {
 		return nil
+	}
+	m.mu.RLock()
+	wanted := m.currentScene == sceneName
+	m.mu.RUnlock()
+	if !wanted {
+		return err // 기다리는 사이 다른 씬으로 전환이 잡혔다 — 옛 전환을 다시 보내 덮지 않는다
 	}
 	log.Printf("[obs] 씬 전환 재시도 (%s): %v", sceneName, err)
 	_, err = client.Scenes.SetCurrentProgramScene(params)
@@ -238,7 +244,7 @@ func (m *Manager) SwitchSceneEarly(title string) int {
 	}
 
 	go func() {
-		if err := setProgramScene(client, sceneName); err != nil {
+		if err := m.setProgramScene(client, sceneName); err != nil {
 			log.Printf("[obs] 선전환 실패 (%s → %s): %v", title, sceneName, err)
 			m.revertScene(sceneName, prev)
 			return
@@ -279,7 +285,7 @@ func (m *Manager) SetSceneDirect(sceneName string) {
 	}
 
 	go func() {
-		if err := setProgramScene(client, sceneName); err != nil {
+		if err := m.setProgramScene(client, sceneName); err != nil {
 			log.Printf("[obs] SetSceneDirect 실패 (%s): %v", sceneName, err)
 			m.revertScene(sceneName, prev)
 			return
@@ -1468,6 +1474,8 @@ func (m *Manager) SetupInitial(cameraDeviceID string, logoPath ...string) (*Init
 
 // resolveScene — title → OBS 씬 이름 매핑 (매핑 없으면 false)
 func (m *Manager) resolveScene(title string) (string, bool) {
+	m.mu.RLock() // UpdateScenesMapping 이 같은 map 을 쓴다 — 락 없이 읽으면 설정 탭에서 매핑을 바꾸는 순간 crash
+	defer m.mu.RUnlock()
 	if scene, ok := m.config.Scenes[title]; ok {
 		return scene, true
 	}
@@ -1506,8 +1514,13 @@ func (m *Manager) connectLoop() {
 					break
 				}
 
-				// 연결 상태 확인 (간단한 요청)
-				_, err := c.Scenes.GetCurrentProgramScene()
+				// 연결 상태 확인 (간단한 요청). 응답의 씬으로 currentScene 을 맞춘다 — OBS 에서 손으로 바꾼 씬을 앱이 따라가게
+				resp, err := c.Scenes.GetCurrentProgramScene()
+				if err == nil && resp.CurrentProgramSceneName != "" {
+					m.mu.Lock()
+					m.currentScene = resp.CurrentProgramSceneName
+					m.mu.Unlock()
+				}
 				if err != nil {
 					log.Printf("[obs] 연결 끊김: %v — 재연결 시도", err)
 					m.mu.Lock()

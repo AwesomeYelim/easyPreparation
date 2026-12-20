@@ -143,7 +143,7 @@ export default function BugReportModal({ open, onClose }: Props) {
   };
 
   return (
-    <div className="fixed inset-0 z-[11000] flex items-center justify-center">
+    <div data-modal className="fixed inset-0 z-[11000] flex items-center justify-center">
       <div className="absolute inset-0 bg-black/50 backdrop-blur-sm" onClick={onClose} />
       <div
         className="relative bg-[#2c2c2c] rounded-xl px-7 py-6 w-[460px] max-w-[92vw] max-h-[86vh] flex flex-col shadow-2xl"

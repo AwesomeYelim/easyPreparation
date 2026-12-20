@@ -362,7 +362,11 @@ function connect() {
   ws.onmessage = (e) => {
     const msg = JSON.parse(e.data);
     console.log('[Display] WS msg:', msg.type, msg.items ? msg.items.length + ' items' : '');
-    if (msg.type === 'order') { if (msg.churchName) churchName = msg.churchName; loadOrder(msg.items, msg.idx); }
+    if (msg.type === 'order') {
+      if (msg.churchName) churchName = msg.churchName;
+      // keep: 편집 저장으로 항목 내용만 다시 받은 것 — 서버 idx 는 낡았을 수 있으니 지금 위치·쪽을 그대로 둔다
+      if (msg.keep) loadOrder(msg.items, idx, subPageIdx); else loadOrder(msg.items, msg.idx);
+    }
     if (msg.type === 'navigate') {
       // holdMs: OBS 가 카메라로 넘어가는 중이라 화면 교체를 그만큼 미룬다. 뒤이은 navigate 도 순서대로 같이 미룬다.
       // 대기는 더하지 않고 "지금부터 holdMs" 와 "앞선 대기가 끝나는 때" 중 늦은 쪽 — 연타해도 대기가 쌓이지 않게
@@ -451,6 +455,8 @@ function loadOrder(items, startIdx, startSub) {
 let lastReportedIdx = -1;
 function showSlide(i, skipDir) {
   if (!slides.length) return;
+  // next/prev 로 끝을 넘어가면 아무것도 하지 않는다 (clamp 하면 같은 항목 첫 쪽으로 되돌아가 쪽이 풀린다)
+  if (typeof skipDir === 'number' && (i < 0 || i >= slides.length)) return;
   i = Math.max(0, Math.min(i, slides.length - 1));
   // pdf_only·숨김 항목 자동 스킵 (방향 유지)
   if ((slides[i].info || '') === 'pdf_only' || slides[i].hidden) {
@@ -567,14 +573,7 @@ document.addEventListener('keydown', (e) => {
 // 다 받아 decode 한 뒤에 한 번에 바꾼다. 덜 그려진 화면이 OBS 에 잡히는 깜빡임과
 // 배경 없이 글자만 떴다가 사진이 툭 튀는 현상을 대기 없이 막는다.
 // OBS 가 camera 씬일 때 이 화면(EP_Display 소스)은 숨겨진다. 숨겨진 페이지는 Chromium 이 rAF 를 멈추고 타이머를 1초 이상으로
-// 늦추므로, 페이드·이미지 대기 뒤에 보고하면 위치 보고가 몇 초씩 늦고(camera → monitor 전환 지연), 페이드는 씬이 바뀐 뒤에야
-// 시작돼 "배경만 보이는" 구간이 생긴다. 숨겨져 있으면 아무도 보지 않으니 기다리지 않고 바로 바꾸고 바로 보고한다.
-// 숨김 판정은 rAF 가 도는지로 한다. OBS 브라우저 소스는 document.hidden 을 false 로 꾸미고, 소스 표시 이벤트도 믿을 수 없어서
-// (12-20 실측: 둘 다 봤는데도 보고가 5초 밀림) 실제로 프레임이 그려지는지만 본다. 숨겨지면 rAF 가 멈춰 lastFrameAt 이 멈춘다.
-var lastFrameAt = 0;
-(function frameTick() { lastFrameAt = performance.now(); requestAnimationFrame(frameTick); })();
-function displayHidden() { return performance.now() - lastFrameAt > 250; }
-
+// 늦춘다. 그래서 화면 교체·위치 보고 경로에는 rAF 와 타이머를 두지 않는다 (이미지 decode 는 Promise 라 영향 없음).
 var renderSeq = 0;
 function renderItem(item, pageIdx) {
   var seq = ++renderSeq;
@@ -585,9 +584,11 @@ function renderItem(item, pageIdx) {
   // decode 는 타이머가 아니라 숨김 상태에서도 늦어지지 않는다 (1500ms 상한만 타이머)
   waitImagesReady(next, 1500).then(function() {
     if (seq !== renderSeq) return; // 연타 — 더 최근 렌더가 있으면 버림
-    var fadeMs = swapLayer(next);
-    // 페이드가 끝난 뒤에 보고 — 보고를 받은 서버가 OBS 씬을 이 화면으로 돌리므로, 바뀌는 중인 화면이 방송에 잡히지 않게 한다
-    if (fadeMs > 0) setTimeout(reportPosition, fadeMs); else reportPosition();
+    swapLayer(next);
+    // 교체 직후 바로 보고한다. 타이머·rAF 를 끼우지 않는 이유: OBS 가 camera 씬이면 이 페이지는 숨겨져 타이머가 1초 단위로
+    // 늦춰지고 rAF 는 멈춘다(12-20 실측: 보고가 5초 밀림). 페이드(0.12s)는 CSS 시간 기준이라 서버 디바운스(0.3s) 뒤
+    // OBS 가 이 화면으로 올 때는 이미 끝나 있고, 숨겨져 있던 동안의 시간도 지나간 것으로 친다
+    reportPosition();
     saveDisplayState();
     prefetchAround();
   });
@@ -608,21 +609,19 @@ function swapLayer(next) {
   cur.parentNode.insertBefore(next, cur.nextSibling);
   next.id = 'slide';
   var stale = document.querySelectorAll('.slide-layer:not(#slide)');
-  if (instant || displayHidden()) { // 숨겨져 있으면 rAF 가 돌지 않아 페이드가 씬이 바뀐 뒤에 시작된다 — 바로 바꾼다
+  if (instant) {
     next.style.transition = 'none';
     next.classList.add('visible');
     stale.forEach(function(el) { el.remove(); });
-    requestAnimationFrame(function() { next.style.transition = ''; });
-    return 0;
+    void next.offsetWidth; // 'none' 을 먹인 뒤 되돌려야 다음 전환부터 다시 페이드된다
+    next.style.transition = '';
+    return;
   }
-  requestAnimationFrame(function() {
-    requestAnimationFrame(function() {
-      next.classList.add('visible');
-      stale.forEach(function(el) { el.classList.remove('visible'); });
-    });
-  });
+  // rAF 대신 강제 reflow 로 "삽입 → 다음 프레임 class 추가" 를 대신한다. rAF 는 페이지가 숨겨지면(OBS camera 씬) 멈춘다
+  void next.offsetWidth;
+  next.classList.add('visible');
+  stale.forEach(function(el) { el.classList.remove('visible'); });
   setTimeout(function() { stale.forEach(function(el) { el.remove(); }); }, 400);
-  return 180; // rAF 2번 + opacity 전환 0.12s
 }
 
 // 레이어 안 이미지와 CSS 배경 사진을 받아 decode 할 때까지 기다린다 (최대 ms)

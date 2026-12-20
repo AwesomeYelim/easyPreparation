@@ -293,7 +293,7 @@ function connect() {
 
     if (msg.type === 'order') {
       slides = msg.items || [];
-      var start = (typeof msg.idx === 'number') ? msg.idx : 0;
+      var start = msg.keep ? idx : ((typeof msg.idx === 'number') ? msg.idx : 0); // keep: 내용만 갱신, 위치 유지
       showSlide(start, 0);
       document.getElementById('waiting').classList.add('hidden');
     }

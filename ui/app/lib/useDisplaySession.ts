@@ -113,6 +113,7 @@ export function useDisplaySession({ pollMs = 5000, onOrder, onIdxChange }: Optio
           setLoadingMsg("");
           if (reorderSuppressRef.current) break; // 방금 바꾼 순서를 서버의 이전 상태가 덮어쓰지 않게
           setItems(ensureUniqueKeys(msg.items as WorshipOrderItem[]));
+          if (msg.keep) break; // 편집 저장으로 내용만 다시 받은 것 — 위치·쪽·펼침 상태를 그대로 둔다
           onOrderRef.current?.();
           if (typeof msg.idx === "number") {
             moveIdx(msg.idx);
@@ -157,7 +158,7 @@ export function useDisplaySession({ pollMs = 5000, onOrder, onIdxChange }: Optio
           if (typeof d.timerEnabled === "boolean") setTimerOn(d.timerEnabled);
           if (Array.isArray(d.items) && d.items.length > 0 && !reorderSuppressRef.current) {
             setItems(ensureUniqueKeys(d.items as WorshipOrderItem[]));
-            if (typeof d.idx === "number") setIdx(d.idx);
+            if (typeof d.idx === "number") moveIdx(d.idx);
             // 새로고침 시 subPageIdx가 0으로 유실되던 문제 — 서버 상태를 그대로 복원
             if (typeof d.subPageIdx === "number") setSubIdx(d.subPageIdx);
           }
@@ -167,7 +168,7 @@ export function useDisplaySession({ pollMs = 5000, onOrder, onIdxChange }: Optio
     poll();
     const t = setInterval(poll, pollMs);
     return () => clearInterval(t);
-  }, [pageVisible, pollMs, setItems, setIdx, setSubIdx, ensureUniqueKeys]);
+  }, [pageVisible, pollMs, setItems, moveIdx, setSubIdx, ensureUniqueKeys]);
 
   // ── 조작 ──
   const navigate = useCallback((dir: "prev" | "next") => apiClient.navigateDisplay(dir), []);

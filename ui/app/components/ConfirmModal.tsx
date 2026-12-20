@@ -34,7 +34,7 @@ export default function ConfirmModal({
   if (!open) return null;
 
   return (
-    <div className="fixed inset-0 z-[11000] flex items-center justify-center">
+    <div data-modal className="fixed inset-0 z-[11000] flex items-center justify-center">
       {/* backdrop */}
       <div
         className="absolute inset-0 bg-black/50 backdrop-blur-sm"

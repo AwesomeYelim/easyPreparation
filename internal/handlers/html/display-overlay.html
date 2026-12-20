@@ -180,12 +180,13 @@ function connect() {
   ws.onopen = () => {
     console.log('[Lyrics] WS 연결됨');
     reconnectDelay = 2000;
+    loadSceneMapping(); // 설정 탭에서 매핑을 바꿨거나 처음 읽기가 실패했을 때를 위해 접속할 때마다 다시 읽는다
     restoreStateFromServer();
   };
   ws.onerror = (e) => { console.error('[Lyrics] WS 오류', e); };
   ws.onmessage = (e) => {
     const msg = JSON.parse(e.data);
-    if (msg.type === 'order') loadOrder(msg.items, msg.idx);
+    if (msg.type === 'order') loadOrder(msg.items, msg.keep ? idx : msg.idx); // keep: 내용만 갱신, 위치 유지
     // position — Display가 보고하는 절대 위치로 동기화 (밀림 방지)
     if (msg.type === 'position') {
       if (typeof msg.idx === 'number') {
@@ -246,6 +247,7 @@ function loadOrder(items, startIdx) {
 
 function showSlide(i, skipDir) {
   if (!slides.length) return;
+  if (typeof skipDir === 'number' && (i < 0 || i >= slides.length)) return; // 끝을 넘어가면 그대로 (프로젝터 화면과 같은 규칙)
   i = Math.max(0, Math.min(i, slides.length - 1));
   // 숨김·pdf_only 항목은 건너뛴다 (프로젝터 화면과 같은 규칙)
   if ((slides[i].info || '') === 'pdf_only' || slides[i].hidden) {

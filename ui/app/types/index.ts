@@ -33,7 +33,7 @@ export type PTZPreset = {
   name: string;  // 카메라에 저장된 이름 (e.g. "강대상", "피아노")
 };
 
-export type OBSStatus = { connected: boolean; currentScene: string };
+export type OBSStatus = { connected: boolean; currentScene: string; cameraScene?: string };
 
 export type SongBlock = {
   title: string;

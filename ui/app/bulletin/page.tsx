@@ -172,6 +172,7 @@ export default function Bulletin() {
     const handler = (e: KeyboardEvent) => {
       if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) {
         e.preventDefault();
+        if (e.repeat || document.querySelector("[data-modal]")) return; // 키 누르고 있기·모달(문제 신고 등) 위에서는 보내지 않는다
         sendRef.current();
       }
     };
@@ -180,6 +181,7 @@ export default function Bulletin() {
   }, []);
 
   const doSendToDisplay = async (processedInfo: WorshipOrderItem[]) => {
+    if (displayLoading) return; // 전송 중 연타 방지
     setDisplayPanelOpen(true);
     openDisplayWindow();
     try {

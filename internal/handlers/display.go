@@ -281,7 +281,7 @@ func navigateTargetTitle(payload map[string]interface{}) string {
 		}
 	case "jump":
 		if i, ok := payload["idx"].(int); ok {
-			target = i
+			target, step = i, 1 // 숨김 항목으로 jump 하면 Display 는 다음 항목으로 건너뛴다
 		}
 	}
 	// 숨김·pdf_only 항목은 Display 가 건너뛰므로 예측도 같이 건너뛴다 (display.html showSlide 와 같은 규칙)
@@ -734,6 +734,22 @@ func DisplayOrderHandler(w http.ResponseWriter, r *http.Request) {
 }
 
 // injectBibleRef — 말씀 항목에 직전 성경봉독의 구절 참조를 bibleRef로 주입
+// sameVerseRef — "11:28-11:30" 과 "11:28-30" 처럼 같은 장을 되풀이한 표기 차이를 무시하고 구절 표기를 비교한다
+var verseRangeRe = regexp.MustCompile(`(\d+):(\d+)-(\d+):(\d+)`)
+
+func sameVerseRef(a, b string) bool {
+	norm := func(s string) string {
+		return verseRangeRe.ReplaceAllStringFunc(s, func(m string) string {
+			p := verseRangeRe.FindStringSubmatch(m)
+			if p[1] == p[3] {
+				return p[1] + ":" + p[2] + "-" + p[4]
+			}
+			return m
+		})
+	}
+	return norm(a) == norm(b)
+}
+
 func injectBibleRef(order []map[string]interface{}) {
 	var lastBibleRef string
 	for i := range order {
@@ -943,6 +959,7 @@ func DisplayJumpHandler(w http.ResponseWriter, r *http.Request) {
 	}
 	currentIdx = payload.Index
 	currentSubPageIdx = payload.SubPageIdx
+	currentSubPageTotal = 0 // 도착 항목의 쪽 수는 Display 보고가 올 때까지 모른다 — 이전 항목 값으로 쪽 넘김을 오판하지 않게
 	lastOperatorActivity = time.Now()
 	item := currentOrder[currentIdx]
 	title, _ := item["title"].(string)
@@ -1538,25 +1555,32 @@ func refreshDisplayIfNeeded(worshipType string, configItems []map[string]interfa
 		displayObj, _ := currentOrder[displayIdx]["obj"].(string)
 		orderMu.RUnlock()
 
-		if cfgObj != displayObj {
-			log.Printf("[display-refresh] %s 변경 감지: %q → %q, 재전처리", title, displayObj, cfgObj)
-			processed := preprocessItem(cfgItem)
-			processed = buildSections(processed)
-
-			orderMu.Lock()
-			if displayIdx < len(currentOrder) {
-				currentOrder[displayIdx] = processed
-			}
-			orderMu.Unlock()
-			changed = true
+		// 성경 구절은 저장본("11:28-30")과 전처리본("11:28-11:30")의 표기가 달라 편집 없이도 매번 "변경" 으로 잡혔다 → 같은 표기로 비교
+		if sameVerseRef(cfgObj, displayObj) {
+			continue
 		}
+		log.Printf("[display-refresh] %s 변경 감지: %q → %q, 재전처리", title, displayObj, cfgObj)
+		processed := preprocessItem(cfgItem)
+		processed = buildSections(processed)
+
+		orderMu.Lock()
+		if displayIdx < len(currentOrder) {
+			if hidden, _ := currentOrder[displayIdx]["hidden"].(bool); hidden {
+				processed["hidden"] = true // 진행 중 숨긴 것은 유지
+			}
+			currentOrder[displayIdx] = processed
+		}
+		orderMu.Unlock()
+		changed = true
 	}
 
 	if changed {
-		orderMu.RLock()
+		orderMu.Lock()
+		injectBibleRef(currentOrder) // 성경봉독이 바뀌면 말씀 항목의 bibleRef 도 따라간다 (시작·스케줄러 경로와 동일)
 		order, idx, cn := deepCopyOrder(currentOrder), currentIdx, displayChurchName
-		orderMu.RUnlock()
-		BroadcastMessage("order", map[string]interface{}{"items": order, "idx": idx, "churchName": cn})
+		orderMu.Unlock()
+		// keep: 화면들은 지금 위치·쪽을 그대로 두고 내용만 바꾼다. 서버 idx 는 Display 보고가 늦으면 낡은 값이라 보내도 쓰지 않는다
+		BroadcastMessage("order", map[string]interface{}{"items": order, "idx": idx, "churchName": cn, "keep": true})
 		go saveDisplayState()
 		log.Printf("[display-refresh] 변경 항목 재전처리 완료 → WS broadcast")
 	}
