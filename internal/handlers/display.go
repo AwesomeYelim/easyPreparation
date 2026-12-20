@@ -328,6 +328,27 @@ func GetCurrentPtzPreset() int {
 	return 0
 }
 
+// NextPtzPreset — 현재 항목 다음에 Display 가 보여 줄 항목의 PTZ 프리셋과 씬 매핑용 제목 (없으면 0, "")
+// monitor 항목에 머무는 동안(카메라가 방송에 안 잡힐 때) 다음 camera 항목의 프리셋으로 미리 옮겨 두기 위한 것
+func NextPtzPreset() (int, string) {
+	orderMu.RLock()
+	defer orderMu.RUnlock()
+	for i := currentIdx + 1; i >= 0 && i < len(currentOrder); i++ {
+		hidden, _ := currentOrder[i]["hidden"].(bool)
+		info, _ := currentOrder[i]["info"].(string)
+		if hidden || info == "pdf_only" {
+			continue
+		}
+		p, _ := currentOrder[i]["ptzPreset"].(float64)
+		title, _ := currentOrder[i]["title"].(string)
+		if info == "lyrics_display" {
+			title = "찬양"
+		}
+		return int(p), title
+	}
+	return 0, ""
+}
+
 // GetCurrentInfo — 현재 항목의 info 필드 조회
 func GetCurrentInfo() string {
 	orderMu.RLock()

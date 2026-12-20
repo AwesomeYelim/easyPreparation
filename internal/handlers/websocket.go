@@ -189,6 +189,17 @@ func WebSocketHandler(w http.ResponseWriter, r *http.Request) {
 											}
 										}(preset)
 									}
+									// monitor 항목에 있는 동안은 카메라가 방송에 안 잡히므로, 다음 camera 항목의 프리셋으로 미리 옮겨 둔다
+									// (monitor → camera 선전환 뒤에 옮기면 카메라 이동이 그대로 송출된다)
+									if cfg.Scenes[sceneTitle] == cfg.DisplayScene {
+										if preset, nextTitle := NextPtzPreset(); preset > 0 && cfg.Scenes[nextTitle] == cfg.CameraScene {
+											go func(p int) {
+												if err := ptz.GotoPreset(p); err != nil {
+													log.Printf("[ptz] GotoPreset(%d) 실패 (pre-move): %v", p, err)
+												}
+											}(preset)
+										}
+									}
 								}
 							}
 						})
