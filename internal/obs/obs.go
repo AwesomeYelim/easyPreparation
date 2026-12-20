@@ -39,7 +39,8 @@ type Config struct {
 type Status struct {
 	Connected    bool   `json:"connected"`
 	CurrentScene string `json:"currentScene"`
-	Host         string `json:"host,omitempty"` // 저장된 연결 주소 (host:port) — 연결 폼에 채워 넣는 용도
+	CameraScene  string `json:"cameraScene,omitempty"` // 사이드바 카메라/슬라이드 토글이 현재 씬과 비교하는 기준
+	Host         string `json:"host,omitempty"`        // 저장된 연결 주소 (host:port) — 연결 폼에 채워 넣는 용도
 }
 
 // StreamStatus — OBS 스트리밍 상태
@@ -402,6 +403,7 @@ func (m *Manager) GetStatus() Status {
 	return Status{
 		Connected:    m.connected,
 		CurrentScene: m.currentScene,
+		CameraScene:  m.config.CameraScene,
 		Host:         m.config.Host,
 	}
 }
