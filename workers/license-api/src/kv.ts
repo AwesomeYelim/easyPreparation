@@ -5,6 +5,7 @@
  *   lic:{licenseKey}     → LicenseData (영구 저장)
  *   dev:{deviceId}       → licenseKey  (역참조, 영구)
  *   sess:{sessionId}     → SessionData (TTL: 3600초)
+ *   ord:{orderId}        → licenseKey  (역참조, 영구 — 웹훅 환불 처리용)
  */
 
 import type { LicenseData, SessionData } from './types'
@@ -130,6 +131,37 @@ export async function setDeviceLicense(
   } catch (err) {
     console.error(`[KV] setDeviceLicense error (${deviceId}):`, err)
     throw new Error('디바이스 역참조 저장 실패')
+  }
+}
+
+/**
+ * orderId → licenseKey 역참조 조회 (웹훅 환불 처리용)
+ */
+export async function getOrderLicense(
+  kv: KVNamespace,
+  orderId: string,
+): Promise<string | null> {
+  try {
+    return await kv.get(`ord:${orderId}`)
+  } catch (err) {
+    console.error(`[KV] getOrderLicense error (${orderId}):`, err)
+    return null
+  }
+}
+
+/**
+ * orderId → licenseKey 역참조 저장
+ */
+export async function setOrderLicense(
+  kv: KVNamespace,
+  orderId: string,
+  licenseKey: string,
+): Promise<void> {
+  try {
+    await kv.put(`ord:${orderId}`, licenseKey)
+  } catch (err) {
+    console.error(`[KV] setOrderLicense error (${orderId}):`, err)
+    throw new Error('주문 역참조 저장 실패')
   }
 }
 

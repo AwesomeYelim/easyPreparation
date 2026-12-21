@@ -15,7 +15,8 @@
  */
 
 import type { Env } from './types'
-import { touchLicense } from './kv'
+import { getLicense, getOrderLicense, touchLicense } from './kv'
+import { getPayment } from './toss'
 
 /**
  * 토스페이먼츠 웹훅 이벤트 처리
@@ -75,22 +76,34 @@ async function handlePaymentCanceled(
     return
   }
 
-  // orderId로 KV에서 세션 조회 후 라이선스 취소 처리
+  // orderId → 라이선스 역참조 조회 후 취소 처리
   try {
-    const { getSession } = await import('./kv')
-    const session = await getSession(env.LICENSE_KV, orderId)
+    const licenseKey = await getOrderLicense(env.LICENSE_KV, orderId)
 
-    if (!session || !session.licenseKey) {
+    if (!licenseKey) {
       console.log(`[Webhook] CANCELED: orderId(${orderId})에 해당하는 라이선스 없음`)
       return
     }
 
-    await touchLicense(env.LICENSE_KV, session.licenseKey, {
+    // 웹훅 본문은 서명이 없으므로 토스에 결제 상태를 다시 물어 확인한다
+    const license = await getLicense(env.LICENSE_KV, licenseKey)
+    if (!license?.paymentKey) {
+      console.log(`[Webhook] CANCELED: ${licenseKey} 결제 정보 없음`)
+      return
+    }
+    const payment = await getPayment(env, license.paymentKey)
+    const status = payment?.status
+    if (status !== 'CANCELED' && status !== 'PARTIAL_CANCELED') {
+      console.log(`[Webhook] CANCELED 무시: 실제 결제 상태 ${String(status)}`)
+      return
+    }
+
+    await touchLicense(env.LICENSE_KV, licenseKey, {
       subscriptionStatus: 'canceled',
       expiresAt: new Date().toISOString(),
     })
 
-    console.log(`[Webhook] 결제 취소 처리: ${session.licenseKey} → canceled`)
+    console.log(`[Webhook] 결제 취소 처리: ${licenseKey} → canceled`)
   } catch (err) {
     console.error('[Webhook] CANCELED 처리 실패:', err)
   }

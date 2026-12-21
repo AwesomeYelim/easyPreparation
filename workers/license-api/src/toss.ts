@@ -62,6 +62,11 @@ export async function cancelPayment(
     body: JSON.stringify({ cancelReason }),
   })
 
+  if (!res.ok) {
+    const err = (await res.json()) as { message?: string; code?: string }
+    throw new Error(err.message || '결제 취소 실패')
+  }
+
   return res.json() as Promise<Record<string, unknown>>
 }
 

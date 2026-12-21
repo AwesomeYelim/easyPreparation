@@ -35,6 +35,7 @@ import {
   setLicense,
   getDeviceLicense,
   setDeviceLicense,
+  setOrderLicense,
   touchLicense,
 } from './kv'
 import {
@@ -45,6 +46,12 @@ import {
   isValidLicenseKeyFormat,
   calculateExpiresAt,
 } from './crypto'
+
+const DAY_MS = 24 * 60 * 60 * 1000
+// 청약철회(전액 환불) 가능 기간
+const REFUND_PERIOD_MS = 7 * DAY_MS
+// 만료가 이 기간 안으로 남으면 연장 결제를 받는다
+const RENEW_WINDOW_MS = 30 * DAY_MS
 
 const app = new Hono<{ Bindings: Env }>()
 
@@ -165,14 +172,16 @@ app.post('/api/checkout', async (c) => {
   const existingLicenseKey = await getDeviceLicense(c.env.LICENSE_KV, deviceId)
   if (existingLicenseKey) {
     const existingLicense = await getLicense(c.env.LICENSE_KV, existingLicenseKey)
+    // 만료 30일 전부터는 연장 결제를 받는다 (연장분은 /api/confirm 에서 기존 만료일 뒤로 붙임)
     if (
       existingLicense &&
       existingLicense.plan === 'pro' &&
-      existingLicense.subscriptionStatus === 'active'
+      existingLicense.subscriptionStatus === 'active' &&
+      new Date(existingLicense.expiresAt).getTime() - Date.now() > RENEW_WINDOW_MS
     ) {
       return c.json<ErrorResponse>(
         {
-          error: '이미 활성 Pro 라이선스가 있습니다.',
+          error: '이미 활성 Pro 라이선스가 있습니다. 만료 30일 전부터 연장할 수 있습니다.',
           code: 'already_subscribed',
         },
         409,
@@ -385,8 +394,15 @@ app.get('/api/confirm', async (c) => {
     )
   }
 
-  // 라이선스 발급
-  const expiresAt = calculateExpiresAt(session.plan)
+  // 라이선스 발급 — 같은 기기에 아직 안 끝난 Pro 가 있으면 그 만료일 뒤로 연장
+  let from = new Date()
+  const prevKey = await getDeviceLicense(c.env.LICENSE_KV, session.deviceId)
+  const prev = prevKey ? await getLicense(c.env.LICENSE_KV, prevKey) : null
+  if (prev && prev.plan === 'pro' && prev.subscriptionStatus === 'active') {
+    const prevExpiry = new Date(prev.expiresAt)
+    if (prevExpiry > from) from = prevExpiry
+  }
+  const expiresAt = calculateExpiresAt(session.plan, from)
   const licenseKey = generateLicenseKey()
   const signature = await signLicense(
     licenseKey,
@@ -410,6 +426,8 @@ app.get('/api/confirm', async (c) => {
       amount,
     }),
     setDeviceLicense(c.env.LICENSE_KV, session.deviceId, licenseKey),
+    // 웹훅(토스 대시보드 환불)이 세션 만료(1시간) 뒤에도 라이선스를 찾도록
+    setOrderLicense(c.env.LICENSE_KV, orderId, licenseKey),
   ])
 
   // 세션 상태를 "completed"로 갱신 (TTL: 1시간 유지)
@@ -692,13 +710,27 @@ app.post('/api/cancel', async (c) => {
     )
   }
 
+  // 청약철회: 결제 후 7일 안에만 전액 환불. 그 뒤에는 만료일까지 사용
+  const paidAt = new Date(licenseData.issuedAt).getTime()
+  if (Date.now() - paidAt > REFUND_PERIOD_MS) {
+    return c.json<ErrorResponse>(
+      {
+        error: '결제 후 7일이 지나 환불할 수 없습니다. 만료일까지 사용할 수 있습니다.',
+        code: 'refund_period_over',
+      },
+      400,
+    )
+  }
+
   try {
     await cancelPayment(c.env, licenseData.paymentKey, '사용자 구독 취소')
+    // 환불했으면 남은 기간도 바로 끝낸다 (다음 검증에서 Free 로 돌아감)
     await touchLicense(c.env.LICENSE_KV, licenseKey, {
       subscriptionStatus: 'canceled',
+      expiresAt: new Date().toISOString(),
     })
 
-    return c.json({ success: true, message: '구독이 취소되었습니다.' })
+    return c.json({ success: true, message: '결제가 취소되고 환불되었습니다.' })
   } catch (err) {
     console.error('[/api/cancel] 결제 취소 실패:', err)
     return c.json<ErrorResponse>({ error: '구독 취소에 실패했습니다.' }, 500)

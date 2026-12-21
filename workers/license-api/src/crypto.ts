@@ -121,9 +121,13 @@ export async function verifySignature(
 
 /**
  * 구독 주기에 따른 만료일 계산
+ * from: 연장이면 기존 만료일(아직 안 지난 경우), 아니면 지금
  */
-export function calculateExpiresAt(plan: 'pro_monthly' | 'pro_annual'): string {
-  const now = new Date()
+export function calculateExpiresAt(
+  plan: 'pro_monthly' | 'pro_annual',
+  from: Date = new Date(),
+): string {
+  const now = new Date(from.getTime())
 
   if (plan === 'pro_annual') {
     now.setFullYear(now.getFullYear() + 1)

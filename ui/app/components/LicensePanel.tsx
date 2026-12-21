@@ -161,10 +161,10 @@ export default function LicensePanel({ open, onClose }: LicensePanelProps) {
     }
   };
 
-  const handleCheckout = async () => {
+  const handleCheckout = async (plan: "pro_monthly" | "pro_annual" = selectedPlan) => {
     setCheckoutLoading(true); setError(""); setSuccessMsg("");
     try {
-      const { checkoutUrl, sessionId } = await apiClient.createCheckoutSession(selectedPlan);
+      const { checkoutUrl, sessionId } = await apiClient.createCheckoutSession(plan);
       window.open(checkoutUrl, "_blank");
       setPollingSessionId(sessionId);
     } catch (e: any) {
@@ -382,7 +382,7 @@ export default function LicensePanel({ open, onClose }: LicensePanelProps) {
 
                 <button
                   type="button"
-                  onClick={handleCheckout}
+                  onClick={() => handleCheckout()}
                   disabled={checkoutLoading}
                   className="w-full py-3 text-sm font-bold bg-[#4f46e5] text-white border-none rounded-xl cursor-pointer flex items-center justify-center transition-colors hover:bg-[#4338ca] disabled:bg-[#3a3a5a] disabled:cursor-default"
                 >
@@ -433,6 +433,17 @@ export default function LicensePanel({ open, onClose }: LicensePanelProps) {
               )}
 
               <div className="mt-3 flex flex-col gap-2">
+                {/* 만료 30일 전부터 연장 — 서버가 기존 만료일 뒤로 12개월을 붙인다 */}
+                {license.expires_at && license.days_remaining <= 30 && (
+                  <button
+                    type="button"
+                    onClick={() => handleCheckout("pro_annual")}
+                    disabled={checkoutLoading}
+                    className="self-start px-4 py-2 text-xs font-semibold bg-[#4f46e5] text-white border-none rounded-lg cursor-pointer hover:bg-[#4338ca] disabled:bg-[#3a3a5a] disabled:cursor-default transition-colors"
+                  >
+                    {checkoutLoading ? "결제 창 열기 대기 중..." : "12개월 연장 (₩99,000)"}
+                  </button>
+                )}
                 <button
                   type="button"
                   onClick={handlePortal}
