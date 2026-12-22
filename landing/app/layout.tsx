@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { Noto_Sans_KR } from "next/font/google";
 import "./globals.css";
+import { BUSINESS_LINES } from "./lib/business";
 import { GITHUB, ISSUES, README, RELEASES, USAGE_GUIDE } from "./lib/links";
 
 const noto = Noto_Sans_KR({
@@ -96,6 +97,12 @@ const footerCols: { title: string; links: { label: string; href: string; externa
   },
 ];
 
+const policyLinks = [
+  { label: "이용약관", href: "/terms" },
+  { label: "개인정보처리방침", href: "/privacy" },
+  { label: "환불 규정", href: "/refund" },
+];
+
 function Footer() {
   return (
     <footer className="border-t border-line bg-band">
@@ -133,8 +140,20 @@ function Footer() {
           </div>
         ))}
       </div>
-      <div className="mx-auto max-w-site px-6 pb-8 text-xs text-faint">
-        © {new Date().getFullYear()} easyPreparation
+      <div className="mx-auto flex max-w-site flex-col gap-3 border-t border-line px-6 pb-8 pt-6 text-xs text-faint">
+        <div className="flex flex-wrap gap-x-5 gap-y-2 text-muted">
+          {policyLinks.map((l) => (
+            <a key={l.href} href={l.href} className="hover:text-white">
+              {l.label}
+            </a>
+          ))}
+        </div>
+        {BUSINESS_LINES.length > 0 && (
+          <p className="leading-relaxed">
+            {BUSINESS_LINES.map(([k, v]) => `${k} ${v}`).join(" · ")}
+          </p>
+        )}
+        <span>© {new Date().getFullYear()} easyPreparation</span>
       </div>
     </footer>
   );

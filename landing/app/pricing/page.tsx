@@ -36,6 +36,10 @@ const faqs = [
     a: "앱 안의 라이선스 화면에서 결제하면 라이선스 키가 발급됩니다. 키는 PC 한 대에 등록되고, 오프라인에서도 30일간 유지됩니다.",
   },
   {
+    q: "환불은 어떻게 되나요?",
+    a: "결제 후 7일 안에는 전액 환불합니다. 그 뒤에는 만료일까지 계속 쓸 수 있고, 월 이용권은 언제든 해지할 수 있습니다. 자세한 기준은 사이트 하단의 환불 규정에 있습니다.",
+  },
+  {
     q: "OBS는 어떤 버전이 필요하나요?",
     a: "WebSocket 서버가 내장된 OBS 28 이상을 권장합니다. 별도 플러그인은 필요 없습니다.",
   },
@@ -79,7 +83,7 @@ export default function PricingPage() {
             <h2 className="text-lg font-bold text-accent-light">Pro</h2>
             <p className="num text-[34px] font-extrabold text-white">월 9,900원</p>
             <p className="text-sm text-dim">
-              연 99,000원 (2개월 무료) · 앱 안에서 결제 · 언제든 해지
+              연 99,000원 (2개월 무료) · 부가세 포함 · 앱 안에서 결제 · 7일 안에 전액 환불
             </p>
           </div>
           <p className="text-sm font-bold text-accent-light">
