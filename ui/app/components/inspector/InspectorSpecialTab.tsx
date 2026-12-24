@@ -3,7 +3,7 @@
 import { useState, useEffect, useCallback, useRef, useMemo } from "react";
 import { useRecoilValue, useRecoilState } from "recoil";
 import { apiClient } from "@/lib/apiClient";
-import { ThumbnailConfig, TextStyles, TextStyle } from "@/types";
+import { ThumbnailConfig, TextStyles, TextStyle, ThumbnailLayout, BuiltinBackground } from "@/types";
 import { worshipOrderState, WorshipType, includeThumbnailOnStreamState, includeTitleOnStreamState } from "@/recoilState";
 import { useAutoSave } from "./useAutoSave";
 import { extractSermon } from "@/lib/broadcastTitle";
@@ -36,6 +36,65 @@ const DEFAULT_TEXT_STYLES: TextStyles = {
 };
 
 type ActiveArea = "header" | "main" | "footer";
+
+/** 틀 — 서버(internal/thumbnail)의 layout 값. 고른 적이 없으면 서버가 틀 1 로 그린다 */
+const LAYOUTS: { key: ThumbnailLayout; label: string }[] = [
+  { key: "center", label: "틀 1 · 가운데" },
+  { key: "left", label: "틀 2 · 왼쪽" },
+  { key: "card", label: "틀 3 · 예배 이름" },
+  { key: "classic", label: "직접 꾸미기" },
+];
+const DEFAULT_LAYOUT: ThumbnailLayout = "center";
+
+/** 설정의 배경 칸에 기본 제공 배경을 적는 말머리 (서버 thumbnail.BuiltinPrefix) */
+const BUILTIN_PREFIX = "builtin:";
+
+/** 배경 값(설정) → 화면에 보여 줄 주소. 서버(ResolveBackground)처럼 비어 있으면 그 예배의 기본 제공 배경 */
+function thumbBgUrl(ref: string, worshipType: string, layout: string, version = 0): string {
+  if (ref.startsWith(BUILTIN_PREFIX)) {
+    return apiClient.getThumbnailBuiltinUrl({ name: ref.slice(BUILTIN_PREFIX.length), layout });
+  }
+  if (ref) return apiClient.getThumbnailImageUrl(ref) + `&v=${version}`;
+  return apiClient.getThumbnailBuiltinUrl({ forType: worshipType, layout });
+}
+
+/** 값이 delay ms 동안 그대로일 때만 따라간다 (글자를 칠 때마다 미리보기를 다시 받지 않게) */
+function useDebounced<T>(value: T, delay = 400): T {
+  const [settled, setSettled] = useState(value);
+  useEffect(() => {
+    const t = setTimeout(() => setSettled(value), delay);
+    return () => clearTimeout(t);
+  }, [value, delay]);
+  return settled;
+}
+
+/** 배경 고르기 — 올린 사진이 없을 때 쓸 기본 제공 배경. "자동"은 예배마다 정해진 배경 */
+function BuiltinSelect({
+  value,
+  builtins,
+  onChange,
+}: {
+  value: string; // "" (자동) | "builtin:<name>" | 올린 사진의 경로
+  builtins: BuiltinBackground[];
+  onChange: (background: string) => void;
+}) {
+  const uploaded = value !== "" && !value.startsWith(BUILTIN_PREFIX);
+  return (
+    <select
+      value={uploaded ? "uploaded" : value}
+      onChange={(e) => onChange(e.target.value)}
+      className="w-full h-6 px-1 border border-white/20 rounded text-[10px] bg-white/10 text-white outline-none"
+    >
+      {uploaded && <option value="uploaded" className="bg-[#2c2c2c]">올린 사진</option>}
+      <option value="" className="bg-[#2c2c2c]">기본 제공 (자동)</option>
+      {builtins.map((b) => (
+        <option key={b.name} value={BUILTIN_PREFIX + b.name} className="bg-[#2c2c2c]">
+          {b.label}
+        </option>
+      ))}
+    </select>
+  );
+}
 
 /* ── 생성된 썸네일 섹션 ── */
 function GeneratedThumbnailSection({
@@ -382,14 +441,21 @@ export default function InspectorSpecialTab() {
   const thumbLogoPos = thumbConfig?.logoPosition ?? "bottom-right";
   const thumbLogoSize = thumbConfig?.logoSizePercent ?? 0;
 
+  const [builtins, setBuiltins] = useState<BuiltinBackground[]>([]);
+  // 저장이 끝난 횟수 — 서버가 그리는 미리보기는 저장된 설정을 쓰므로 저장 뒤에 다시 받는다
+  const [savedTick, setSavedTick] = useState(0);
+
   useEffect(() => {
     apiClient.getThumbnailConfig().then(setThumbConfig).catch(console.error);
+    apiClient.getThumbnailBuiltins().then(setBuiltins).catch(console.error);
   }, []);
 
   useAutoSave(
     thumbConfig,
-    (c) => apiClient.saveThumbnailConfig(c).catch(console.error)
+    (c) => apiClient.saveThumbnailConfig(c).then(() => setSavedTick((n) => n + 1)).catch(console.error)
   );
+
+  const layout: ThumbnailLayout = thumbConfig?.layout || DEFAULT_LAYOUT;
 
   const [newDate, setNewDate] = useState("");
   const [newLabel, setNewLabel] = useState("");
@@ -432,6 +498,12 @@ export default function InspectorSpecialTab() {
     return extractSermon(fromMain ? worshipOrder.main_worship : order);
   }, [worshipOrder, previewType]);
 
+  // 예배 이름: "주일예배", 등록한 기념 예배면 그 이름
+  const typeLabel = useMemo(() => {
+    const special = thumbConfig?.specials.find((s) => s.date === previewDate);
+    return special?.titleOverride || special?.label || WORSHIP_LABELS[previewType] || "예배";
+  }, [previewDate, previewType, thumbConfig?.specials]);
+
   // dateLabel 빌드 (Go 로직 재현): "26.04.05 주일예배"
   const dateLabel = useMemo(() => {
     if (!previewDate) return "";
@@ -439,35 +511,68 @@ export default function InspectorSpecialTab() {
     const yy = String(d.getFullYear()).slice(2);
     const mm = String(d.getMonth() + 1).padStart(2, "0");
     const dd = String(d.getDate()).padStart(2, "0");
-
-    let typeLabel = WORSHIP_LABELS[previewType] || "예배";
-    // 기념 예배 오버라이드
-    const special = thumbConfig?.specials.find((s) => s.date === previewDate);
-    if (special) {
-      if (special.titleOverride) typeLabel = special.titleOverride;
-      else if (special.label) typeLabel = special.label;
-    }
     return `${yy}.${mm}.${dd} ${typeLabel}`;
-  }, [previewDate, previewType, thumbConfig?.specials]);
+  }, [previewDate, typeLabel]);
 
-  // 배경 이미지 URL
+  // "직접 꾸미기" 미리보기의 배경 — 없거나 못 읽으면 서버처럼 그 예배의 기본 제공 배경
   const bgUrl = useMemo(() => {
-    // 기념 예배 커스텀 배경 확인
     const special = thumbConfig?.specials.find((s) => s.date === previewDate);
-    if (special?.background) {
-      return apiClient.getThumbnailImageUrl(special.background);
+    const ref =
+      special?.background ||
+      (missingBg[previewType] ? "" : thumbConfig?.defaults[previewType]?.background) ||
+      "";
+    return thumbBgUrl(ref, previewType, "classic", bgVersions[previewType] || 0);
+  }, [thumbConfig, previewType, previewDate, bgVersions, missingBg]);
+
+  // 서버가 그린 미리보기 주소. 글자를 고치거나 저장이 끝나면 잠깐 기다렸다가 다시 받는다
+  const previewInputs = useDebounced(
+    JSON.stringify({
+      header: textOverrides.header ?? "",
+      main: textOverrides.main ?? "",
+      footer: textOverrides.footer ?? "",
+      v: `${savedTick}|${sermonTitle}|${scripture}`,
+    })
+  );
+  const serverPreviewUrl = (l: ThumbnailLayout, width: number) =>
+    apiClient.getThumbnailPreviewUrl(previewType, previewDate, { layout: l, width, ...JSON.parse(previewInputs) });
+
+  // 틀을 고르면 바로 저장한다 (자동 저장은 600ms 뒤라 탭을 바로 떠나면 빠진다)
+  const chooseLayout = (next: ThumbnailLayout) => {
+    if (!thumbConfig || next === layout) return;
+    const config = { ...thumbConfig, layout: next };
+    setThumbConfig(config);
+    setActiveArea(null);
+    apiClient.saveThumbnailConfig(config).catch(console.error);
+    if ((next === "classic") !== (layout === "classic")) {
+      // 위 칸의 뜻이 다르다(틀: 예배 이름 / 직접 꾸미기: "날짜 예배 이름" 한 줄) — 고쳐 둔 값은 지운다
+      setTextOverridesByType((prev) =>
+        Object.fromEntries(Object.entries(prev).map(([type, { header: _dropped, ...rest }]) => [type, rest]))
+      );
     }
-    // 예배 타입별 기본 배경
-    const defaultTheme = thumbConfig?.defaults[previewType];
-    if (defaultTheme?.background) {
-      return apiClient.getThumbnailImageUrl(defaultTheme.background) +
-        `&v=${bgVersions[previewType] || 0}`;
-    }
-    // fallback
-    return `${BASE_URL}/display/bg`;
-  }, [thumbConfig, previewType, previewDate, bgVersions]);
+  };
+
+  const setDefaultBackground = (worshipType: string, background: string) =>
+    setThumbConfig((prev) =>
+      prev
+        ? { ...prev, defaults: { ...prev.defaults, [worshipType]: { ...prev.defaults[worshipType], background } } }
+        : prev
+    );
+
+  const setSpecialBackground = (idx: number, background: string) =>
+    setThumbConfig((prev) => {
+      if (!prev) return prev;
+      const updated = [...prev.specials];
+      updated[idx] = { ...updated[idx], background };
+      return { ...prev, specials: updated };
+    });
 
   const previewSpecial = thumbConfig?.specials.find((s) => s.date === previewDate);
+
+  // 틀 1·2·3 에 서버가 넣는 예배 이름(newThumbnailJob 과 같은 규칙): 기념 예배 순서일 때만 등록한 이름을 쓴다
+  const autoLabel =
+    previewType === "special_worship"
+      ? previewSpecial?.titleOverride || previewSpecial?.label || "기념 예배"
+      : WORSHIP_LABELS[previewType] || "예배";
 
   const handleNewBgFile = useCallback((file: File) => {
     setNewBgFile(file);
@@ -678,24 +783,80 @@ export default function InspectorSpecialTab() {
       {previewSpecial && (
         <div className="text-[10px] text-[#60a5fa] bg-[#1e3a5f] px-2 py-1.5 rounded-md font-medium">
           기념 예배 적용: {previewSpecial.label}
-          {previewSpecial.background ? " (커스텀 배경)" : " (기본 배경)"}
+          {!previewSpecial.background
+            ? " (기본 배경)"
+            : previewSpecial.background.startsWith(BUILTIN_PREFIX)
+            ? " (기본 제공 배경)"
+            : " (커스텀 배경)"}
         </div>
       )}
 
-      {/* ── 캔버스 프리뷰 (최상단) ── */}
-      <ThumbnailCanvasPreview
-        bgUrl={bgUrl}
-        dateLabel={textOverrides.header ?? dateLabel}
-        sermonTitle={textOverrides.main ?? sermonTitle}
-        scripture={textOverrides.footer ?? scripture}
-        textStyles={ts}
-        activeArea={activeArea}
-        onAreaClick={setActiveArea}
-        onTextEdit={(area, text) => setTextOverrides((prev) => ({ ...prev, [area]: text }))}
-        logoUrl={thumbLogoSize > 0 ? `${BASE_URL}/api/logo` : undefined}
-        logoPosition={thumbLogoPos}
-        logoSizePercent={thumbLogoSize}
-      />
+      {/* ── 틀 고르기: 지금 고른 예배·날짜로 서버가 그린 그림을 보고 고른다 ── */}
+      <div className="grid grid-cols-2 gap-1.5">
+        {LAYOUTS.map((l) => (
+          <button
+            key={l.key}
+            onClick={() => chooseLayout(l.key)}
+            className={`p-0 bg-transparent rounded-md overflow-hidden cursor-pointer border-2 transition-all ${
+              layout === l.key ? "border-[#4a9eff]" : "border-white/10 hover:border-white/30"
+            }`}
+          >
+            <img src={serverPreviewUrl(l.key, 320)} alt="" className="block w-full aspect-video object-cover bg-black/40" />
+            <div className={`text-[9px] py-0.5 ${layout === l.key ? "text-[#4a9eff] font-semibold" : "text-[#aaa]"}`}>
+              {l.label}
+            </div>
+          </button>
+        ))}
+      </div>
+
+      {layout === "classic" ? (
+        /* 직접 꾸미기 — 화면에서 바로 글꼴·크기·색을 고친다 */
+        <ThumbnailCanvasPreview
+          bgUrl={bgUrl}
+          dateLabel={textOverrides.header ?? dateLabel}
+          sermonTitle={textOverrides.main ?? sermonTitle}
+          scripture={textOverrides.footer ?? scripture}
+          textStyles={ts}
+          activeArea={activeArea}
+          onAreaClick={setActiveArea}
+          onTextEdit={(area, text) => setTextOverrides((prev) => ({ ...prev, [area]: text }))}
+          logoUrl={thumbLogoSize > 0 ? `${BASE_URL}/api/logo` : undefined}
+          logoPosition={thumbLogoPos}
+          logoSizePercent={thumbLogoSize}
+        />
+      ) : (
+        /* 틀 1·2·3 — 서버가 그린 실제 결과를 그대로 보여 준다. 글자만 고칠 수 있다 */
+        <>
+          <img
+            src={serverPreviewUrl(layout, 640)}
+            alt="썸네일 미리보기"
+            className="block w-full aspect-video rounded-md bg-black/40"
+          />
+          <div className="flex flex-col gap-1">
+            {(
+              [
+                ["header", "예배 이름", autoLabel],
+                ["main", "말씀 제목", sermonTitle],
+                ["footer", "본문", scripture],
+              ] as const
+            ).map(([area, name, auto]) => (
+              <label key={area} className="flex items-center gap-1.5 text-[10px] text-pro-text-dim">
+                <span className="w-12 flex-shrink-0">{name}</span>
+                <input
+                  type="text"
+                  value={textOverrides[area] ?? ""}
+                  placeholder={auto || "없음"}
+                  onChange={(e) => setTextOverrides((prev) => ({ ...prev, [area]: e.target.value }))}
+                  className={`${inputClass} flex-1 min-w-0`}
+                />
+              </label>
+            ))}
+            <div className="text-[9px] text-[#666]">
+              비워 두면 예배 순서에 적힌 값을 씁니다. 글꼴·크기·색은 &quot;직접 꾸미기&quot;에서만 바꿀 수 있습니다.
+            </div>
+          </div>
+        </>
+      )}
 
       {/* 선택된 영역 설정 패널 */}
       {activeArea && (
@@ -739,8 +900,8 @@ export default function InspectorSpecialTab() {
 
       <div className="h-px bg-white/10" />
 
-      {/* 텍스트 스타일 — 선택 안 했을 때 안내만 */}
-      {!activeArea && (
+      {/* 텍스트 스타일 — 선택 안 했을 때 안내만 (직접 꾸미기에서만) */}
+      {layout === "classic" && !activeArea && (
         <div className="text-[10px] text-[#666] text-center py-2">
           캔버스에서 텍스트를 클릭하여 스타일 편집
         </div>
@@ -802,44 +963,35 @@ export default function InspectorSpecialTab() {
       <div className="text-[10px] font-semibold text-[#ccc]">기본 배경 이미지</div>
       <div className="grid grid-cols-2 gap-2">
         {Object.entries(WORSHIP_LABELS).map(([type, label]) => {
-          const theme = thumbConfig.defaults[type];
-          // 설정에는 경로가 있어도 파일이 없을 수 있다(기본 경로만 있고 올린 적 없음) → 못 불러오면 미설정으로 표시
-          const hasBg = !!theme?.background && !missingBg[type];
+          // 설정에는 경로가 있어도 파일이 없을 수 있다(기본 경로만 있고 올린 적 없음) → 못 불러오면 서버처럼 기본 제공 배경으로 본다
+          const background = missingBg[type] ? "" : thumbConfig.defaults[type]?.background ?? "";
+          const uploaded = background !== "" && !background.startsWith(BUILTIN_PREFIX);
           return (
             <div key={type} className="flex flex-col gap-1">
               <div className="flex items-center gap-1">
                 <span className="text-[10px] font-medium text-[#ccc]">{label}</span>
                 <span
                   className={`text-[9px] font-semibold px-1 py-0.5 rounded-lg ${
-                    hasBg ? "bg-[#052e16] text-[#4ade80]" : "bg-[#451a03] text-[#fb923c]"
+                    uploaded ? "bg-[#052e16] text-[#4ade80]" : "bg-white/10 text-[#aaa]"
                   }`}
                 >
-                  {hasBg ? "설정됨" : "미설정"}
+                  {uploaded ? "올린 사진" : "기본 제공"}
                 </span>
               </div>
               <DarkImageDropZone
-                imageUrl={
-                  hasBg
-                    ? apiClient.getThumbnailImageUrl(theme.background) +
-                      `&v=${bgVersions[type] || 0}`
-                    : undefined
-                }
+                imageUrl={thumbBgUrl(background, type, layout, bgVersions[type] || 0)}
                 loading={uploading === `default_${type}`}
                 onImageError={() => setMissingBg((m) => ({ ...m, [type]: true }))}
                 onFile={(f) => { setMissingBg((m) => ({ ...m, [type]: false })); handleDefaultBgUpload(type, f); }}
-                // × 로 올린 배경을 비운다 — 비우면 썸네일은 프로젝터 기본 배경을 쓴다
-                onClear={
-                  hasBg
-                    ? () =>
-                        setThumbConfig((prev) =>
-                          prev
-                            ? { ...prev, defaults: { ...prev.defaults, [type]: { ...prev.defaults[type], background: "" } } }
-                            : prev
-                        )
-                    : undefined
-                }
+                // × 로 올린 사진을 비운다 — 비우면 그 예배의 기본 제공 배경을 쓴다
+                onClear={uploaded ? () => setDefaultBackground(type, "") : undefined}
                 height={55}
                 placeholder="드래그 또는 클릭"
+              />
+              <BuiltinSelect
+                value={background}
+                builtins={builtins}
+                onChange={(v) => { setMissingBg((m) => ({ ...m, [type]: false })); setDefaultBackground(type, v); }}
               />
             </div>
           );
@@ -860,42 +1012,22 @@ export default function InspectorSpecialTab() {
         >
           <div className="w-[100px] flex-shrink-0">
             <DarkImageDropZone
-              imageUrl={
-                s.background
-                  ? apiClient.getThumbnailImageUrl(s.background) +
-                    `&v=${bgVersions["special_" + i] || 0}`
-                  : undefined
-              }
+              imageUrl={thumbBgUrl(s.background, "special_worship", layout, bgVersions["special_" + i] || 0)}
               loading={uploading === `special_${i}`}
               onFile={(f) => handleSpecialBgUpload(i, f)}
               onClear={
-                s.background
-                  ? () => {
-                      setThumbConfig((prev) => {
-                        if (!prev) return prev;
-                        const updated = [...prev.specials];
-                        updated[i] = { ...updated[i], background: "" };
-                        return { ...prev, specials: updated };
-                      });
-                    }
+                s.background && !s.background.startsWith(BUILTIN_PREFIX)
+                  ? () => setSpecialBackground(i, "")
                   : undefined
               }
               height={70}
               placeholder="배경 드래그"
             />
           </div>
-          <div className="flex-1 flex flex-col justify-center gap-1">
-            <div className="flex items-center gap-1">
-              <span className="text-xs font-medium text-white">{s.label}</span>
-              <span
-                className={`text-[9px] font-semibold px-1 py-0.5 rounded-lg ${
-                  s.background ? "bg-[#1e3a5f] text-[#60a5fa]" : "bg-white/10 text-[#aaa]"
-                }`}
-              >
-                {s.background ? "커스텀" : "기본 배경"}
-              </span>
-            </div>
+          <div className="flex-1 min-w-0 flex flex-col justify-center gap-1">
+            <span className="text-xs font-medium text-white">{s.label}</span>
             <span className="text-[10px] text-[#888]">{s.date}</span>
+            <BuiltinSelect value={s.background} builtins={builtins} onChange={(v) => setSpecialBackground(i, v)} />
           </div>
           <button
             onClick={() => removeSpecial(i)}

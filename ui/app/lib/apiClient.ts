@@ -1,4 +1,4 @@
-import { WorshipOrderItem, UserSettings, ScheduleConfig, ThumbnailConfig, LicenseStatus, OBSSourceItem, OBSDevice, OBSInitialSetupResult, PTZConfig, PTZPreset } from "@/types";
+import { WorshipOrderItem, UserSettings, ScheduleConfig, ThumbnailConfig, BuiltinBackground, LicenseStatus, OBSSourceItem, OBSDevice, OBSInitialSetupResult, PTZConfig, PTZPreset } from "@/types";
 
 export interface DisplayConfig {
   font: string;
@@ -360,8 +360,23 @@ export const apiClient = {
       }),
     }).then(toJSON),
 
-  getThumbnailPreviewUrl: (worshipType: string, date?: string) =>
-    `${BASE_URL}/api/thumbnail/preview?worshipType=${worshipType}${date ? `&date=${date}` : ""}`,
+  // 서버가 실제 생성과 같은 코드로 그린 미리보기. layout 을 주면 저장된 틀 대신 그 틀로 그린다.
+  // v 는 서버가 쓰지 않는 값으로, 바뀌면 브라우저가 그림을 다시 받는다
+  getThumbnailPreviewUrl: (
+    worshipType: string,
+    date?: string,
+    opts?: { layout?: string; header?: string; main?: string; footer?: string; width?: number; v?: string }
+  ) => {
+    const q = new URLSearchParams({ worshipType });
+    if (date) q.set("date", date);
+    if (opts?.layout) q.set("layout", opts.layout);
+    if (opts?.header) q.set("header", opts.header);
+    if (opts?.main) q.set("main", opts.main);
+    if (opts?.footer) q.set("footer", opts.footer);
+    if (opts?.width) q.set("w", String(opts.width));
+    if (opts?.v) q.set("v", opts.v);
+    return `${BASE_URL}/api/thumbnail/preview?${q.toString()}`;
+  },
 
   uploadThumbnailBg: (file: File, target?: string) => {
     const fd = new FormData();
@@ -373,6 +388,19 @@ export const apiClient = {
 
   getThumbnailImageUrl: (path: string) =>
     `${BASE_URL}/api/thumbnail/image?path=${encodeURIComponent(path)}`,
+
+  // 기본 제공 배경(프로그램에 들어 있는 배경) 목록
+  getThumbnailBuiltins: (): Promise<BuiltinBackground[]> =>
+    fetch(`${BASE_URL}/api/thumbnail/builtin`).then(toJSON),
+
+  // 기본 제공 배경 그림. name 대신 forType 을 주면 그 예배가 기본으로 쓰는 배경, layout 을 주면 그 틀에 맞춘 장면
+  getThumbnailBuiltinUrl: (opts: { name?: string; forType?: string; layout?: string }) => {
+    const q = new URLSearchParams();
+    if (opts.name) q.set("name", opts.name);
+    else if (opts.forType) q.set("for", opts.forType);
+    if (opts.layout) q.set("layout", opts.layout);
+    return `${BASE_URL}/api/thumbnail/builtin?${q.toString()}`;
+  },
 
   // 버전 + 업데이트 API
   getVersion: () =>

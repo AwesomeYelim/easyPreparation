@@ -86,6 +86,13 @@
 - 수동 "방송 시작"의 예배 종류(제목·썸네일용)는 오늘 요일의 예약표로 정한다(`resolveCurrentWorshipType`). 예외: 프로젝터에 올라가 있는 순서가 기념 예배(`special_worship`)이고 오늘 보낸 것이거나 오늘 날짜로 기념 예배가 등록돼 있으면 기념 예배로 본다(12-24). 기념 예배는 예약표에 없다(자동 시작 대상 아님)
 - 예배 순서 파일(`config/{type}.json`)을 읽는 곳은 `worshipOrderReadPath` 를 쓴다(12-24). 기념 예배 순서를 아직 저장한 적이 없으면 주일예배 순서 파일을 가리켜, 편집 화면(GET)·주보 시안·썸네일이 같은 순서를 본다. 저장(PUT)·ptzPreset 반영·예약 자동 시작은 자기 파일 경로를 그대로 쓴다
 
+## 썸네일 (`thumbnailHandlers.go`)
+
+- 한 장을 그리는 값은 `newThumbnailJob` 한 곳에서 모은다 — 수동 생성·방송 시작 자동 생성·미리보기(`/api/thumbnail/preview`)가 같은 값을 쓴다
+- 틀은 설정의 `layout`(`EffectiveLayout`: 없으면 틀 1). 틀 1·2·3 은 `thumbnail.GenerateLayout`, "직접 꾸미기"(`classic`)는 `thumbnail.Generate` 가 그린다. 새 틀이 그리지 못하면 `Generate` 로 다시 그린다(방송 시작 때 썸네일이 빠지지 않게)
+- `thumbnail.Generate` 는 틀을 모른다(`cmd/upload/regen_thumbnail.go` 가 직접 부른다). 이 그림이 바뀌면 `TestGenerateClassicUnchanged` 가 잡는다
+- 배경 값은 올린 파일 경로이거나 `builtin:<이름>`(기본 제공 배경 — `internal/thumbnail/backgrounds` 를 embed 로 읽는다. `data/` 로 풀지 않는다). 비었거나 파일이 없으면 예배별 기본 제공 배경(`DefaultBuiltinFor`)
+
 ## 모바일 리모컨
 
 - `/mobile` — Stitch 디자인, Inter 폰트, WS 동기화

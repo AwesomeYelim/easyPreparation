@@ -55,6 +55,7 @@ ProShell (CSS Grid: 48px | seqPanel | 1fr | inspPanel  ×  44px | 1fr | 90px)
 - **교회소식** (`ChurchNews.tsx`): 칩 바로 아래에서 제목·내용 수정(`treeUtils.updateNode`), 추가는 그 자리에 "새 소식" 생성, 같은 묶음 안에서 끌어 순서 변경. 옮기면 key 를 다시 매기므로 편집 중인 key·펼침 key 도 같이 옮긴다
 - **확인 창**: 되돌릴 수 있는 동작(순서 항목 삭제, 방송 시작)은 바로 실행한다. 확인은 되돌릴 수 없는 것만 — 방송 종료, 추가 항목(가사·성경·자료) 삭제, OBS 소스 삭제·자동 설정, 파일·소식 삭제
 - **방송 제목 미리보기** (`lib/broadcastTitle.ts`): 유튜브 탭과 썸네일 탭이 같이 쓴다. 치환·정리 규칙은 서버 `internal/thumbnail/config.go` 의 `FormatTitle`·`tidyTitle` 과 같게 유지한다
+- **썸네일 탭 미리보기** (`inspector/InspectorSpecialTab.tsx`): 틀 1·2·3 은 서버가 그린 그림(`/api/thumbnail/preview`)을 그대로 보여 준다 — 화면에서 따로 그리지 않는다(화면에서 따라 그리면 결과와 어긋난다). "직접 꾸미기"(`layout: "classic"`)만 예전처럼 HTML 로 그려 글꼴·크기·색을 고친다. 설정에 `layout` 이 없으면 서버가 틀 1 로 그린다. 배경 칸의 `builtin:<이름>` 은 기본 제공 배경이고, 빈 값은 그 예배의 기본 제공 배경이다
 
 ## ProTimeline 타이머 규칙
 

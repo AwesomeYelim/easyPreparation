@@ -241,6 +241,7 @@ func StartServer(dataChan chan types.DataEnvelope, readyCh ...chan struct{}) {
 	mux.Handle("/api/thumbnail/config", middleware.CORS(http.HandlerFunc(handlers.ThumbnailConfigHandler)))
 	mux.Handle("/api/thumbnail/upload", middleware.FeatureGate(license.FeatureThumbnail, handlers.ThumbnailUploadHandler))
 	mux.Handle("/api/thumbnail/image", middleware.CORS(http.HandlerFunc(handlers.ThumbnailImageHandler)))
+	mux.Handle("/api/thumbnail/builtin", middleware.CORS(http.HandlerFunc(handlers.ThumbnailBuiltinHandler)))
 	mux.Handle("/api/thumbnail/generated", middleware.CORS(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.Method {
 		case http.MethodGet:

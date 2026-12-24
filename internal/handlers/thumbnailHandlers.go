@@ -3,6 +3,8 @@ package handlers
 import (
 	"encoding/json"
 	"fmt"
+	"image"
+	"image/png"
 	"log"
 	"net/http"
 	"os"
@@ -10,6 +12,8 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	xdraw "golang.org/x/image/draw"
 
 	"easyPreparation_1.0/internal/httpx"
 	"easyPreparation_1.0/internal/path"
@@ -184,14 +188,20 @@ func ThumbnailGenerateHandler(w http.ResponseWriter, r *http.Request) {
 }
 
 // ThumbnailPreviewHandler — GET /api/thumbnail/preview?worshipType=main_worship&date=2026-04-05
+// 실제 생성과 같은 코드로 그린 그림을 돌려준다(저장하지 않음). 더 줄 수 있는 값:
+//
+//	layout               저장된 틀 대신 이 틀로 그린다 (틀 고르기 화면)
+//	header, main, footer 화면에서 고친 글자
+//	w                    돌려줄 그림 폭 (160 이상, 원래 폭 1280 미만일 때만 줄인다)
 func ThumbnailPreviewHandler(w http.ResponseWriter, r *http.Request) {
 	if r.Method == http.MethodOptions {
 		w.WriteHeader(http.StatusOK)
 		return
 	}
 
-	worshipType := r.URL.Query().Get("worshipType")
-	dateStr := r.URL.Query().Get("date")
+	q := r.URL.Query()
+	worshipType := q.Get("worshipType")
+	dateStr := q.Get("date")
 
 	date := time.Now()
 	if dateStr != "" {
@@ -210,18 +220,28 @@ func ThumbnailPreviewHandler(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	// 프리뷰: 임시 파일에 생성 (generated 디렉토리 오염 방지)
-	execPath := path.ExecutePath("easyPreparation")
-	tmpPath := filepath.Join(execPath, "data", "templates", "thumbnail", "preview_tmp.png")
-	imgPath, err := generateThumbnailToPath(worshipType, date, tmpPath)
+	job, err := newThumbnailJob(worshipType, date, q.Get("header"), q.Get("main"), q.Get("footer"), q.Get("layout"))
 	if err != nil {
 		httpx.Error(w, http.StatusInternalServerError, err.Error())
 		return
 	}
+	img, err := job.render()
+	if err != nil {
+		httpx.Error(w, http.StatusInternalServerError, err.Error())
+		return
+	}
+	if width, _ := strconv.Atoi(q.Get("w")); width >= 160 && width < img.Bounds().Dx() {
+		small := image.NewRGBA(image.Rect(0, 0, width, width*img.Bounds().Dy()/img.Bounds().Dx()))
+		xdraw.CatmullRom.Scale(small, small.Bounds(), img, img.Bounds(), xdraw.Src, nil)
+		img = small
+	}
 
 	w.Header().Set("Content-Type", "image/png")
 	w.Header().Set("Cache-Control", "no-store")
-	http.ServeFile(w, r, imgPath)
+	enc := png.Encoder{CompressionLevel: png.BestSpeed}
+	if err := enc.Encode(w, img); err != nil {
+		log.Printf("[thumbnail] preview encode failed: %v", err)
+	}
 }
 
 // ThumbnailConfigHandler — GET/POST /api/thumbnail/config
@@ -264,21 +284,37 @@ func generateThumbnail(worshipType string, date time.Time) (string, error) {
 	return generateThumbnailWithOverrides(worshipType, date, "", "", "")
 }
 
-// generateThumbnailToPath — 지정 경로에 썸네일 생성 (프리뷰용, generated 디렉토리 미사용)
-func generateThumbnailToPath(worshipType string, date time.Time, outPath string) (string, error) {
-	return generateThumbnailWithOverridesAt(worshipType, date, "", "", "", outPath)
-}
-
 // generateThumbnailWithOverridesAt — outPath를 지정하여 생성
 func generateThumbnailWithOverridesAt(worshipType string, date time.Time, headerText, mainText, footerText, outPath string) (string, error) {
+	job, err := newThumbnailJob(worshipType, date, headerText, mainText, footerText, "")
+	if err != nil {
+		return "", err
+	}
+	return job.save(outPath)
+}
+
+// thumbnailJob — 썸네일 한 장을 그리는 데 필요한 값. 설정·예배 순서·교회 정보에서 모은다.
+// 새 틀(modern)이 실패하면 지금 모양(classic)으로 그린다 — 방송 시작 때 썸네일이 빠지지 않게
+type thumbnailJob struct {
+	layout  string
+	modern  thumbnail.LayoutConfig   // 틀 1·2·3
+	classic thumbnail.GenerateConfig // 지금 모양
+}
+
+// newThumbnailJob — layoutOverride 가 있으면 저장된 틀 대신 그 틀로 그린다(미리보기의 틀 고르기)
+func newThumbnailJob(worshipType string, date time.Time, headerText, mainText, footerText, layoutOverride string) (*thumbnailJob, error) {
 	worshipType = filepath.Base(worshipType)
 	if strings.Contains(worshipType, "..") || worshipType == "." || worshipType == "" {
-		return "", fmt.Errorf("잘못된 worshipType: %s", worshipType)
+		return nil, fmt.Errorf("잘못된 worshipType: %s", worshipType)
 	}
 	cfg, err := thumbnail.LoadConfig()
 	if err != nil {
-		return "", fmt.Errorf("설정 로드 실패: %w", err)
+		return nil, fmt.Errorf("설정 로드 실패: %w", err)
 	}
+	if layoutOverride != "" {
+		cfg.Layout = layoutOverride
+	}
+	layout := cfg.EffectiveLayout()
 	execPath := path.ExecutePath("easyPreparation")
 	// sermon
 	sermonTitle, scripture := sermonDataForWorship(worshipType)
@@ -289,25 +325,23 @@ func generateThumbnailWithOverridesAt(worshipType string, date time.Time, header
 		scripture = footerText
 	}
 
+	// 배경: 기본 제공 배경("builtin:이름")이거나 올린 파일. 비었거나 못 읽으면 예배별 기본 제공 배경
 	bgPath, _ := cfg.ResolveTheme(worshipType, date, sermonTitle, scripture)
-	if bgPath != "" && !filepath.IsAbs(bgPath) {
+	if bgPath != "" && !strings.HasPrefix(bgPath, thumbnail.BuiltinPrefix) && !filepath.IsAbs(bgPath) {
 		bgPath = filepath.Join(execPath, bgPath)
 	}
-	// dateLabel
-	var dateLabel string
-	if headerText != "" {
-		dateLabel = headerText
-	} else {
-		labels := map[string]string{"main_worship": "주일예배", "after_worship": "오후예배", "wed_worship": "수요예배", "fri_worship": "금요예배"}
-		typeLabel := labels[worshipType]
-		if worshipType == thumbnail.SpecialWorship {
-			typeLabel = cfg.SpecialLabel(date) // 그 날짜로 등록된 기념 예배 이름 (예: "성탄예배")
-		}
-		if typeLabel == "" {
-			typeLabel = "예배"
-		}
-		dateLabel = date.Format("06.01.02") + " " + typeLabel
+	bgImage, builtin := thumbnail.ResolveBackground(bgPath, thumbnail.DefaultBuiltinFor(worshipType), layout)
+
+	// 예배 이름
+	labels := map[string]string{"main_worship": "주일예배", "after_worship": "오후예배", "wed_worship": "수요예배", "fri_worship": "금요예배"}
+	typeLabel := labels[worshipType]
+	if worshipType == thumbnail.SpecialWorship {
+		typeLabel = cfg.SpecialLabel(date) // 그 날짜로 등록된 기념 예배 이름 (예: "성탄예배")
 	}
+	if typeLabel == "" {
+		typeLabel = "예배"
+	}
+
 	// logo
 	logoPath, logoPosition, logoSizePercent := "", cfg.LogoPosition, cfg.LogoSizePercent
 	for _, ext := range []string{"png", "jpg", "jpeg", "svg"} {
@@ -317,17 +351,89 @@ func generateThumbnailWithOverridesAt(worshipType string, date time.Time, header
 			break
 		}
 	}
-	if cfg.LogoSizePercent > 0 {
-		logoSizePercent = cfg.LogoSizePercent
-	}
 
-	return thumbnail.Generate(thumbnail.GenerateConfig{
-		BackgroundPath: bgPath, DateLabel: dateLabel,
+	job := &thumbnailJob{layout: layout}
+
+	// 지금 모양: 위 칸 한 줄에 "날짜 예배명". 화면에서 고친 글자(headerText)는 그 줄 전체를 바꾼다
+	dateLabel := headerText
+	if dateLabel == "" {
+		dateLabel = date.Format("06.01.02") + " " + typeLabel
+	}
+	job.classic = thumbnail.GenerateConfig{
+		BackgroundPath: bgPath, BackgroundImage: bgImage, DateLabel: dateLabel,
 		SermonTitle: sermonTitle, Scripture: scripture,
 		LogoPath: logoPath, LogoPosition: logoPosition, LogoSizePercent: logoSizePercent,
 		FontName: cfg.FontName, TextStyles: cfg.EffectiveTextStyles(),
-		OutputPath: outPath, Width: 1280, Height: 720,
-	})
+		Width: 1280, Height: 720,
+	}
+
+	// 새 틀: 예배 이름과 날짜를 따로 그린다. 화면에서 고친 글자(headerText)는 예배 이름을 바꾼다
+	label := headerText
+	if label == "" {
+		label = typeLabel
+	}
+	job.modern = thumbnail.LayoutConfig{
+		Layout: layout, Background: bgImage, Builtin: builtin,
+		Church: thumbnailChurchName(), Label: label, DateText: date.Format("2006. 01. 02"),
+		SermonTitle: sermonTitle, Scripture: scripture,
+		Width: 1280, Height: 720,
+	}
+	// 새 틀은 화면 표시와 같게 로고 크기 0("없음")이면 로고를 넣지 않는다 (지금 모양은 0 이어도 18% 로 넣는다)
+	if logoSizePercent > 0 {
+		job.modern.LogoPath, job.modern.LogoPosition, job.modern.LogoSizePercent = logoPath, logoPosition, logoSizePercent
+	}
+	return job, nil
+}
+
+// thumbnailChurchName — 새 틀에 넣을 교회 이름. 이름을 정한 적이 없으면(기본값 "교회") 넣지 않는다
+func thumbnailChurchName() string {
+	name := strings.TrimSpace(loadChurchInfo().ChurchName)
+	if name == "교회" {
+		return ""
+	}
+	return name
+}
+
+// save — outPath 에 PNG 로 저장한다
+func (j *thumbnailJob) save(outPath string) (string, error) {
+	if j.layout != thumbnail.LayoutClassic {
+		j.modern.OutputPath = outPath
+		p, err := thumbnail.GenerateLayout(j.modern)
+		if err == nil {
+			return p, nil
+		}
+		log.Printf("[thumbnail] layout %q failed, drawing classic instead: %v", j.layout, err)
+	}
+	j.classic.OutputPath = outPath
+	return thumbnail.Generate(j.classic)
+}
+
+// render — 저장하지 않고 그림만 돌려준다 (미리보기)
+func (j *thumbnailJob) render() (image.Image, error) {
+	if j.layout != thumbnail.LayoutClassic {
+		img, err := thumbnail.RenderLayout(j.modern)
+		if err == nil {
+			return img, nil
+		}
+		log.Printf("[thumbnail] layout %q failed, drawing classic instead: %v", j.layout, err)
+	}
+	// 지금 모양은 파일로만 그릴 수 있어 임시 파일을 거친다
+	tmp, err := os.CreateTemp("", "ep-thumbnail-preview-*.png")
+	if err != nil {
+		return nil, err
+	}
+	tmp.Close()
+	defer os.Remove(tmp.Name())
+	j.classic.OutputPath = tmp.Name()
+	if _, err := thumbnail.Generate(j.classic); err != nil {
+		return nil, err
+	}
+	f, err := os.Open(tmp.Name())
+	if err != nil {
+		return nil, err
+	}
+	defer f.Close()
+	return png.Decode(f)
 }
 
 // generateThumbnailWithOverrides — 텍스트 오버라이드 지원 생성 함수 (generated/ 디렉토리에 저장)
@@ -469,6 +575,36 @@ func ThumbnailImageHandler(w http.ResponseWriter, r *http.Request) {
 
 	w.Header().Set("Cache-Control", "no-store")
 	http.ServeFile(w, r, absPath)
+}
+
+// ThumbnailBuiltinHandler — 기본 제공 배경 (프로그램에 들어 있는 배경)
+//
+//	GET /api/thumbnail/builtin                    → 목록 [{name, label, accent}]
+//	GET /api/thumbnail/builtin?name=xmas[&layout] → 그 배경 그림(JPEG). layout 을 주면 그 틀에 맞춘 장면
+//	GET /api/thumbnail/builtin?for=wed_worship     → 그 예배가 기본으로 쓰는 배경 그림
+func ThumbnailBuiltinHandler(w http.ResponseWriter, r *http.Request) {
+	if r.Method == http.MethodOptions {
+		w.WriteHeader(http.StatusOK)
+		return
+	}
+
+	name := r.URL.Query().Get("name")
+	if worshipType := r.URL.Query().Get("for"); name == "" && worshipType != "" {
+		name = thumbnail.DefaultBuiltinFor(worshipType)
+	}
+	if name == "" {
+		w.Header().Set("Content-Type", "application/json")
+		json.NewEncoder(w).Encode(thumbnail.BuiltinBackgrounds())
+		return
+	}
+	data, ok := thumbnail.BuiltinBackgroundJPEG(name, r.URL.Query().Get("layout"))
+	if !ok {
+		httpx.Error(w, http.StatusNotFound, "파일 없음")
+		return
+	}
+	w.Header().Set("Content-Type", "image/jpeg")
+	w.Header().Set("Cache-Control", "max-age=3600")
+	w.Write(data)
 }
 
 func isSubPath(base, target string) bool {

@@ -130,6 +130,16 @@ export type TextStyles = {
   footer: TextStyle;
 };
 
+// 썸네일 틀. "classic" 은 글꼴·크기·색을 직접 고르는 예전 모양, 나머지는 디자인이 정해진 틀 (서버 internal/thumbnail 의 layout 값)
+export type ThumbnailLayout = "classic" | "center" | "left" | "card";
+
+// 기본 제공 배경 (프로그램에 들어 있는 배경). 설정의 background 에는 "builtin:<name>" 으로 적는다
+export type BuiltinBackground = {
+  name: string;
+  label: string;
+  accent: string;
+};
+
 export type ThumbnailConfig = {
   defaults: Record<string, DefaultTheme>;
   specials: SpecialDate[];
@@ -137,6 +147,7 @@ export type ThumbnailConfig = {
   logoPosition?: string;     // "bottom-right" | "bottom-left" | "top-right" | "top-left"
   logoSizePercent?: number;  // 0~30 (0=없음)
   textStyles?: TextStyles;
+  layout?: ThumbnailLayout;  // 없으면 고른 적 없음 — 서버가 틀 1("center")로 그린다
 };
 
 export type YouTubeStatus = {
