@@ -85,11 +85,9 @@ func loadSermonDataFromConfig(configPath string) (sermonTitle, scripture string)
 	return
 }
 
-// sermonDataForWorship — worshipType으로 config/{worshipType}.json 경로를 구성해 말씀 제목·성경봉독 로드
+// sermonDataForWorship — worshipType의 예배 순서 파일(worshipOrderReadPath)에서 말씀 제목·성경봉독 로드
 func sermonDataForWorship(worshipType string) (sermonTitle, scripture string) {
-	execPath := path.ExecutePath("easyPreparation")
-	configPath := filepath.Join(execPath, "config", filepath.Base(worshipType)+".json")
-	return loadSermonDataFromConfig(configPath)
+	return loadSermonDataFromConfig(worshipOrderReadPath(filepath.Base(worshipType)))
 }
 
 // sermonDataPreferLive — "방송 시작"을 누른 시점이 아니라 마지막으로 Display에 전송한
@@ -283,8 +281,7 @@ func generateThumbnailWithOverridesAt(worshipType string, date time.Time, header
 	}
 	execPath := path.ExecutePath("easyPreparation")
 	// sermon
-	configPath := filepath.Join(execPath, "config", worshipType+".json")
-	sermonTitle, scripture := loadSermonDataFromConfig(configPath)
+	sermonTitle, scripture := sermonDataForWorship(worshipType)
 	if mainText != "" {
 		sermonTitle = mainText
 	}

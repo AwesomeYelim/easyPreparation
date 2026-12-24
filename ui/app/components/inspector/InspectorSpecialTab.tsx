@@ -425,10 +425,12 @@ export default function InspectorSpecialTab() {
   };
 
   // 예배 순서에서 말씀 제목 + 성경봉독 추출 (유튜브 탭과 같은 함수)
-  const { sermonTitle, scripture } = useMemo(
-    () => extractSermon(worshipOrder[previewType as WorshipType] ?? []),
-    [worshipOrder, previewType]
-  );
+  // 기념 예배 순서를 아직 연 적이 없으면 서버(worshipOrderReadPath)와 같이 주일예배 순서로 본다
+  const { sermonTitle, scripture } = useMemo(() => {
+    const order = worshipOrder[previewType as WorshipType] ?? [];
+    const fromMain = previewType === "special_worship" && order.length === 0;
+    return extractSermon(fromMain ? worshipOrder.main_worship : order);
+  }, [worshipOrder, previewType]);
 
   // dateLabel 빌드 (Go 로직 재현): "26.04.05 주일예배"
   const dateLabel = useMemo(() => {

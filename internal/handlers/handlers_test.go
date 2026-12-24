@@ -176,17 +176,33 @@ func TestSpecialWorshipOrderStartsFromMain(t *testing.T) {
 	_ = os.Remove(specialFile)
 	defer os.Remove(specialFile)
 
-	put(`{"type":"main_worship","items":[{"title":"찬송","info":"c_edit"},{"title":"말씀","info":"edit"}]}`)
+	put(`{"type":"main_worship","items":[{"title":"찬송","info":"c_edit"},{"title":"말씀","obj":"주일 말씀","info":"edit"}]}`)
 	if items := get("special_worship"); len(items) != 2 {
 		t.Fatalf("기념 예배 첫 순서: 주일예배 2개 항목을 기대했는데 %d개", len(items))
 	}
+	// 저장 파일을 직접 읽는 주보 시안·썸네일도 같은 순서를 본다
+	if items, err := loadWorshipItemsForBulletin("special_worship"); err != nil || len(items) != 2 {
+		t.Fatalf("기념 예배 첫 순서(주보 시안): 주일예배 2개 항목을 기대했는데 %d개, err=%v", len(items), err)
+	}
+	if title, _ := sermonDataForWorship("special_worship"); title != "주일 말씀" {
+		t.Fatalf("기념 예배 첫 순서(썸네일 말씀 제목): %q", title)
+	}
 
-	put(`{"type":"special_worship","items":[{"title":"성탄 찬송","info":"c_edit"}]}`)
-	if items := get("special_worship"); len(items) != 1 || items[0]["title"] != "성탄 찬송" {
+	put(`{"type":"special_worship","items":[{"title":"말씀","obj":"성탄 말씀","info":"edit"}]}`)
+	if items := get("special_worship"); len(items) != 1 || items[0]["obj"] != "성탄 말씀" {
 		t.Fatalf("기념 예배 저장 뒤: 자기 순서 1개를 기대했는데 %v", items)
+	}
+	if items, err := loadWorshipItemsForBulletin("special_worship"); err != nil || len(items) != 1 {
+		t.Fatalf("기념 예배 저장 뒤(주보 시안): 자기 순서 1개를 기대했는데 %d개, err=%v", len(items), err)
+	}
+	if title, _ := sermonDataForWorship("special_worship"); title != "성탄 말씀" {
+		t.Fatalf("기념 예배 저장 뒤(썸네일 말씀 제목): %q", title)
 	}
 	if items := get("main_worship"); len(items) != 2 {
 		t.Fatalf("기념 예배를 저장했는데 주일예배 순서가 바뀜: %d개", len(items))
+	}
+	if title, _ := sermonDataForWorship("main_worship"); title != "주일 말씀" {
+		t.Fatalf("기념 예배를 저장했는데 주일예배 말씀 제목이 바뀜: %q", title)
 	}
 }
 

@@ -587,9 +587,7 @@ func saveChurchInfo(ci ChurchInfo) error {
 }
 
 func loadWorshipItemsForBulletin(worshipType string) ([]bulletinWorshipItem, error) {
-	execPath := path.ExecutePath("easyPreparation")
-	filePath := filepath.Join(execPath, "config", worshipType+".json")
-	data, err := os.ReadFile(filePath)
+	data, err := os.ReadFile(worshipOrderReadPath(worshipType))
 	if err != nil {
 		return nil, err
 	}

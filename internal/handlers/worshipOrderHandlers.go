@@ -22,6 +22,20 @@ var validWorshipTypes = map[string]bool{
 	"special_worship": true, // 기념 예배 (성탄예배 등) — 썸네일은 그 날짜로 등록된 기념 예배를 따른다
 }
 
+// worshipOrderReadPath — 예배 순서를 읽을 파일(config/{type}.json).
+// 기념 예배 순서를 아직 만든 적이 없으면 주일예배 순서 파일을 가리킨다 — 편집 화면·주보 시안·썸네일이 같은 순서를 보게.
+// 읽을 때만 쓴다. 저장(PUT)·ptzPreset 반영은 항상 자기 파일에 한다
+func worshipOrderReadPath(worshipType string) string {
+	dir := filepath.Join(path.ExecutePath("easyPreparation"), "config")
+	filePath := filepath.Join(dir, worshipType+".json")
+	if worshipType == "special_worship" {
+		if _, err := os.Stat(filePath); os.IsNotExist(err) {
+			return filepath.Join(dir, "main_worship.json")
+		}
+	}
+	return filePath
+}
+
 // WorshipOrderHandler — GET/PUT /api/worship-order
 func WorshipOrderHandler(w http.ResponseWriter, r *http.Request) {
 	if r.Method == http.MethodOptions {
@@ -47,14 +61,8 @@ func getWorshipOrder(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	execPath := path.ExecutePath("easyPreparation")
-	filePath := filepath.Join(execPath, "config", worshipType+".json")
-
-	data, err := safefile.ReadJSONWithRecovery(filePath)
-	if err != nil && worshipType == "special_worship" {
-		// 기념 예배 순서를 아직 만든 적이 없으면 주일예배 순서에서 시작한다 (고치면 special_worship.json 에 따로 저장된다)
-		data, err = safefile.ReadJSONWithRecovery(filepath.Join(execPath, "config", "main_worship.json"))
-	}
+	// 기념 예배 순서를 아직 만든 적이 없으면 주일예배 순서에서 시작한다 (고치면 special_worship.json 에 따로 저장된다)
+	data, err := safefile.ReadJSONWithRecovery(worshipOrderReadPath(worshipType))
 	if err != nil {
 		// 파일 없으면 빈 배열 반환
 		w.Header().Set("Content-Type", "application/json")
