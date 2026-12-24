@@ -1,0 +1,418 @@
+package thumbnail
+
+import (
+	"fmt"
+	"image"
+	"image/color"
+	"image/draw"
+	"image/png"
+	"math"
+	"os"
+	"path/filepath"
+	"strings"
+
+	xdraw "golang.org/x/image/draw"
+)
+
+// 틀 이름 (설정의 layout 값)
+const (
+	LayoutClassic = "classic" // 지금 모양 — 가운데 세 줄. Generate 가 그린다
+	LayoutCenter  = "center"  // 틀 1 — 가운데 정렬 + 아래 정보 띠
+	LayoutLeft    = "left"    // 틀 2 — 왼쪽 정렬 + 큰 제목
+	LayoutCard    = "card"    // 틀 3 — 예배 이름 카드
+)
+
+// LayoutConfig — 새 틀(LayoutCenter·LayoutLeft·LayoutCard) 생성 설정.
+// 글꼴·크기·자리는 틀이 정한다(지금 모양의 TextStyles 는 쓰지 않는다)
+type LayoutConfig struct {
+	Layout string
+
+	Background image.Image // 배경 그림 (nil 이면 단색)
+	Builtin    string      // 배경이 기본 제공 배경이면 그 이름 — 강조색을 맞추고 밝기 보정을 하지 않는다
+
+	Church      string // 교회 이름
+	Label       string // 예배 이름 (주일예배, 성탄예배 …)
+	DateText    string // "2026. 12. 27"
+	SermonTitle string // 말씀 제목
+	Scripture   string // 본문
+	// 위 다섯 칸은 빈 값이면 그리지 않는다
+
+	LogoPath        string
+	LogoPosition    string  // "top-left" | "top-right" | "bottom-left" | 그 밖은 오른쪽 아래
+	LogoSizePercent float64 // 캔버스 폭 %
+
+	OutputPath string // GenerateLayout 이 저장할 경로
+	Width      int    // 기본 1280
+	Height     int    // 기본 720
+}
+
+// layoutInput — 틀이 그리는 글자와 강조색, 피해야 할 로고 자리
+type layoutInput struct {
+	church, label, date, title, scripture string
+	accent                                color.NRGBA
+	logo                                  box
+}
+
+// box — 설계 단위(1280×720 기준) 사각형. 비어 있으면 없는 것이다
+type box struct{ x0, y0, x1, y1 float64 }
+
+func (b box) empty() bool { return b.x1 <= b.x0 || b.y1 <= b.y0 }
+
+// churchCorner — 틀이 교회 이름을 두는 모서리. 로고가 같은 모서리에 오면 교회 이름을 그리지 않는다
+var churchCorner = map[string]string{LayoutCenter: "top-left", LayoutLeft: "top-right"}
+
+// 새 틀에서 로고를 모서리에서 띄우는 거리(1280 기준). 틀 3 의 테두리(30) 안쪽에 들어오게 한다
+const layoutLogoPadding = 44
+
+// 올린 배경이 이보다 밝으면(평균, 0~1) 흰 글자가 읽히도록 이 값까지 어둡게 한다
+const layoutDimTarget = 0.30
+
+// RenderLayout — 새 틀로 그린 그림을 돌려준다.
+// 그리다 잘못되면(panic 포함) 오류를 돌려준다. 부르는 쪽은 그때 지금 모양(Generate)으로 그린다
+func RenderLayout(cfg LayoutConfig) (canvas *image.RGBA, err error) {
+	defer func() {
+		if r := recover(); r != nil {
+			canvas, err = nil, fmt.Errorf("layout %q render panic: %v", cfg.Layout, r)
+		}
+	}()
+	if cfg.Layout != LayoutCenter && cfg.Layout != LayoutLeft && cfg.Layout != LayoutCard {
+		return nil, fmt.Errorf("unknown layout %q", cfg.Layout)
+	}
+	if cfg.Width <= 0 {
+		cfg.Width = 1280
+	}
+	if cfg.Height <= 0 {
+		cfg.Height = 720
+	}
+
+	// 배경: 비율을 유지하고 가운데를 잘라 채운다. 없으면 단색
+	canvas = image.NewRGBA(image.Rect(0, 0, cfg.Width, cfg.Height))
+	draw.Draw(canvas, canvas.Bounds(), &image.Uniform{color.RGBA{25, 25, 55, 255}}, image.Point{}, draw.Src)
+	if bg := cfg.Background; bg != nil && !bg.Bounds().Empty() {
+		xdraw.CatmullRom.Scale(canvas, canvas.Bounds(), bg, coverCropSrcBounds(bg.Bounds(), canvas.Bounds()), xdraw.Over, nil)
+		if cfg.Builtin == "" {
+			dimForText(canvas, layoutDimTarget)
+		}
+	}
+
+	p, err := newPainter(canvas)
+	if err != nil {
+		return nil, err
+	}
+	defer p.close()
+
+	// 로고 자리를 먼저 정해 틀이 피하게 한다. 로고 실패는 지금 모양과 같이 무시하고 계속한다
+	var logo *image.RGBA
+	var logoRect image.Rectangle
+	if cfg.LogoPath != "" {
+		logo, logoRect, _ = placeLogo(GenerateConfig{
+			LogoPath: cfg.LogoPath, LogoPosition: cfg.LogoPosition, LogoSizePercent: cfg.LogoSizePercent,
+			Width: cfg.Width, Height: cfg.Height,
+		}, int(layoutLogoPadding*p.s+0.5))
+	}
+
+	in := layoutInput{
+		church:    oneLine(cfg.Church),
+		label:     oneLine(cfg.Label),
+		date:      oneLine(cfg.DateText),
+		title:     oneLine(cfg.SermonTitle),
+		scripture: oneLine(cfg.Scripture),
+		accent:    accentFor(cfg.Builtin),
+	}
+	if logo != nil {
+		in.logo = box{float64(logoRect.Min.X) / p.s, float64(logoRect.Min.Y) / p.s, float64(logoRect.Max.X) / p.s, float64(logoRect.Max.Y) / p.s}
+		if corner, ok := churchCorner[cfg.Layout]; ok && cfg.LogoPosition == corner {
+			in.church = ""
+		}
+	}
+	switch cfg.Layout {
+	case LayoutLeft:
+		p.layoutLeft(in)
+	case LayoutCard:
+		p.layoutCard(in)
+	default:
+		p.layoutCenter(in)
+	}
+
+	if logo != nil {
+		draw.Draw(canvas, logoRect, logo, image.Point{}, draw.Over)
+	}
+	return canvas, nil
+}
+
+// GenerateLayout — 새 틀로 그려 PNG 로 저장한다
+func GenerateLayout(cfg LayoutConfig) (string, error) {
+	canvas, err := RenderLayout(cfg)
+	if err != nil {
+		return "", err
+	}
+	if err := os.MkdirAll(filepath.Dir(cfg.OutputPath), 0755); err != nil {
+		return "", fmt.Errorf("create output dir: %w", err)
+	}
+	out, err := os.Create(cfg.OutputPath)
+	if err != nil {
+		return "", fmt.Errorf("create output file: %w", err)
+	}
+	defer out.Close()
+	if err := png.Encode(out, canvas); err != nil {
+		return "", fmt.Errorf("encode png: %w", err)
+	}
+	return cfg.OutputPath, nil
+}
+
+// oneLine — 앞뒤 공백을 떼고 줄바꿈·겹친 공백을 한 칸으로 만든다
+func oneLine(s string) string {
+	return strings.Join(strings.Fields(s), " ")
+}
+
+var white = color.NRGBA{255, 255, 255, 255}
+
+// ── 틀 1: 가운데 정렬 + 아래 정보 띠 ──
+func (p *painter) layoutCenter(in layoutInput) {
+	p.darken(func(u, v float64) float64 { return both(scrimCenter(u, v), vignette(u, v)) })
+
+	if in.church != "" {
+		m := p.face(p.semi, 26)
+		p.text(run{m, in.church, 64, 50 + m.asc, 0.32}, fade(white, 0.88))
+	}
+
+	// 예배 이름 — 테두리만 있는 알약
+	if in.label != "" {
+		m, label := p.fitOne(p.semi, in.label, 39, 24, 0.16, 900)
+		tw := p.inkWidth(m, label, 0.16)
+		w := tw + 2*0.16*m.size + 80 + 5
+		h := m.asc + m.desc + 23 + 5
+		x, y := 640-w/2, 122.0
+		p.roundRect(x, y, w, h, h/2, 0, color.NRGBA{0, 0, 0, 46})
+		p.roundRect(x, y, w, h, h/2, 2.5, in.accent)
+		p.text(run{m, label, 640 - tw/2, y + 2.5 + 11 + m.asc, 0.16}, in.accent)
+	}
+
+	// 말씀 제목 — 두 줄 이상이면 첫 줄을 강조색으로
+	if in.title != "" {
+		m, lines := p.fitTitle(p.heavy, in.title, 124, 70, -0.012, 1060, 2, 3, true)
+		lh := 1.14 * m.size
+		top := 360 - 0.52*lh*float64(len(lines))
+		runs := make([]run, len(lines))
+		for i, line := range lines {
+			w := p.inkWidth(m, line, -0.012)
+			runs[i] = run{m, line, 640 - w/2, top + float64(i)*lh + (lh-(m.asc+m.desc))/2 + m.asc, -0.012}
+		}
+		p.shadow(runs, 6, 30, 0.5)
+		for i, r := range runs {
+			col := white
+			if len(runs) >= 2 && i == 0 {
+				col = in.accent
+			}
+			p.text(r, col)
+		}
+	}
+
+	// 아래 정보 띠 — 본문 | 날짜
+	var parts []string
+	for _, s := range []string{in.scripture, in.date} {
+		if s != "" {
+			parts = append(parts, s)
+		}
+	}
+	if len(parts) > 0 {
+		const gap = 28.0
+		maxW := 1280.0 - 2*64
+		if lg := in.logo; !lg.empty() && lg.y1 > 560 && lg.y0 < 660 {
+			// 로고가 띠 옆(아래 모서리)에 있으면 띠가 닿지 않게 폭을 줄인다
+			half := lg.x0 - 24 - 640
+			if lg.x0 < 640 {
+				half = 640 - 24 - lg.x1
+			}
+			maxW = math.Max(320, math.Min(maxW, 2*half))
+		}
+		barW := func(m *mface) float64 {
+			w := 84.0 + 4
+			for i, s := range parts {
+				if i > 0 {
+					w += gap*2 + 2
+				}
+				w += p.inkWidth(m, s, 0)
+			}
+			return w
+		}
+		size := 41.0
+		m := p.face(p.semi, size)
+		for barW(m) > maxW && size > 26 {
+			size -= 3
+			m = p.face(p.semi, size)
+		}
+		if over := barW(m) - maxW; over > 0 {
+			// 가장 작은 글자로도 넘치면 본문(첫 칸)을 줄인다
+			parts[0] = p.ellipsize(m, parts[0], 0, p.inkWidth(m, parts[0], 0)-over)
+		}
+		w := barW(m)
+		h := m.asc + m.desc + 27 + 4
+		x, y := 640-w/2, 720-70-h
+		p.roundRect(x, y, w, h, 14, 0, color.NRGBA{0, 0, 0, 66})
+		p.roundRect(x, y, w, h, 14, 2, fade(white, 0.6))
+		cx := x + 2 + 42
+		for i, s := range parts {
+			if i > 0 {
+				p.roundRect(cx+gap, y+h/2-17, 2, 34, 0, 0, fade(white, 0.55))
+				cx += gap*2 + 2
+			}
+			p.text(run{m, s, cx, y + 2 + 13 + m.asc, 0}, white)
+			cx += p.inkWidth(m, s, 0)
+		}
+	}
+}
+
+// ── 틀 2: 왼쪽 정렬 + 큰 제목 ──
+func (p *painter) layoutLeft(in layoutInput) {
+	p.darken(func(u, v float64) float64 { return both(scrimLeft(u), vignette(u, v)) })
+
+	if in.church != "" {
+		m := p.face(p.semi, 26)
+		w := p.inkWidth(m, in.church, 0.32)
+		p.text(run{m, in.church, 1280 - 64 - 0.32*26 - w, 50 + m.asc, 0.32}, fade(white, 0.88))
+	}
+
+	const left, colW = 92.0, 820.0
+	dateM := p.face(p.semi, 37)
+	dateW := 0.0
+	if in.date != "" {
+		dateW = p.inkWidth(dateM, in.date, 0.05) + 22
+	}
+	pillM, label := p.fitOne(p.heavy, in.label, 37, 24, 0.06, colW-dateW-52-0.06*37)
+	scrM, scripture := p.fitOne(p.semi, in.scripture, 47, 30, 0, colW)
+	hasRow := label != "" || in.date != ""
+	rowH := pillM.asc + pillM.desc + 19
+
+	var titleM *mface
+	var lines []string
+	titleH := 0.0
+	if in.title != "" {
+		titleM, lines = p.fitTitle(p.heavy, in.title, 130, 70, -0.015, colW, 3, 4, false)
+		titleH = 1.12 * titleM.size * float64(len(lines))
+	}
+
+	// 세로 가운데에 맞추기 위한 전체 높이
+	total := titleH
+	if hasRow {
+		total += rowH
+		if in.title != "" {
+			total += 30
+		}
+	}
+	if scripture != "" {
+		total += 36 + 8 + 24 + scrM.asc + scrM.desc
+	}
+	top, bottom := 0.0, 720.0
+	if lg := in.logo; !lg.empty() && lg.x0 < left+colW && lg.x1 > left {
+		// 로고가 글자 기둥 위나 아래에 있으면 그만큼 비켜서 가운데를 잡는다
+		if (lg.y0+lg.y1)/2 < 360 {
+			top = lg.y1 + 16
+		} else {
+			bottom = lg.y0 - 16
+		}
+	}
+	y := top + math.Max(0, (bottom-top-total)/2)
+
+	// 예배 이름(채운 라벨) + 날짜
+	if hasRow {
+		x := left
+		if label != "" {
+			tw := p.inkWidth(pillM, label, 0.06)
+			w := tw + 0.06*pillM.size + 52
+			p.roundRect(x, y, w, rowH, 10, 0, in.accent)
+			p.text(run{pillM, label, x + 26, y + 9 + pillM.asc, 0.06}, color.NRGBA{0x0f, 0x14, 0x20, 255})
+			x += w + 22
+		}
+		if in.date != "" {
+			top := y + (rowH-(dateM.asc+dateM.desc))/2
+			p.text(run{dateM, in.date, x, top + dateM.asc, 0.05}, fade(white, 0.92))
+		}
+		y += rowH
+		if in.title != "" {
+			y += 30
+		}
+	}
+
+	// 말씀 제목 — 두 줄 이상이면 마지막 줄을 강조색으로
+	if in.title != "" {
+		lh := 1.12 * titleM.size
+		runs := make([]run, len(lines))
+		for i, line := range lines {
+			runs[i] = run{titleM, line, left, y + float64(i)*lh + (lh-(titleM.asc+titleM.desc))/2 + titleM.asc, -0.015}
+		}
+		p.shadow(runs, 6, 28, 0.55)
+		for i, r := range runs {
+			col := white
+			if len(runs) >= 2 && i == len(runs)-1 {
+				col = in.accent
+			}
+			p.text(r, col)
+		}
+		y += titleH
+	}
+
+	// 짧은 줄 + 본문
+	if scripture != "" {
+		y += 36
+		p.roundRect(left, y, 96, 8, 4, 0, in.accent)
+		y += 8 + 24
+		p.text(run{scrM, scripture, left, y + scrM.asc, 0}, white)
+	}
+}
+
+// ── 틀 3: 예배 이름 카드 ──
+func (p *painter) layoutCard(in layoutInput) {
+	p.darken(func(u, v float64) float64 { return both(scrimCenter(u, v), vignette(u, v)) })
+	p.roundRect(30, 30, 1220, 660, 6, 2, fade(white, 0.4))
+
+	if in.church != "" {
+		m := p.face(p.semi, 28)
+		w := p.inkWidth(m, in.church, 0.5)
+		p.text(run{m, in.church, 640 - w/2, 84 + m.asc, 0.5}, fade(white, 0.92))
+	}
+
+	// 날짜 — 양옆에 가는 줄
+	if in.date != "" {
+		m := p.face(p.semi, 36)
+		boxW := p.inkWidth(m, in.date, 0.12) + 0.12*36
+		x := 640 - (150+26+boxW+26+150)/2
+		cy := 176 + (m.asc+m.desc)/2
+		line := fade(in.accent, 0.75)
+		p.roundRect(x, cy-1, 150, 2, 0, 0, line)
+		p.text(run{m, in.date, x + 150 + 26, 176 + m.asc, 0.12}, in.accent)
+		p.roundRect(x+150+26+boxW+26, cy-1, 150, 2, 0, 0, line)
+	}
+
+	// 예배 이름 — 가장 크게. 길면 줄인다
+	if in.label != "" {
+		m, label := p.fitOne(p.heavy, in.label, 158, 64, 0.13, 1040)
+		w := p.inkWidth(m, label, 0.13)
+		const centerY = 236 + 1.1*158/2
+		r := run{m, label, 640 - w/2, centerY + (m.asc-m.desc)/2, 0.13}
+		p.shadow([]run{r}, 8, 32, 0.5)
+		p.text(r, white)
+	}
+
+	// 말씀 제목(명조, 따옴표) + 본문
+	y := 456.0
+	if in.title != "" {
+		m, lines := p.fitTitle(p.serif, "“"+in.title+"”", 56, 38, 0, 1040, 2, 3, true)
+		lh := 1.3 * m.size
+		runs := make([]run, len(lines))
+		for i, line := range lines {
+			w := p.inkWidth(m, line, 0)
+			runs[i] = run{m, line, 640 - w/2, y + float64(i)*lh + (lh-(m.asc+m.desc))/2 + m.asc, 0}
+		}
+		p.shadow(runs, 4, 18, 0.5)
+		for _, r := range runs {
+			p.text(r, white)
+		}
+		y += lh*float64(len(lines)) + 16
+	}
+	if in.scripture != "" {
+		m, scripture := p.fitOne(p.semi, in.scripture, 39, 26, 0.04, 1040)
+		w := p.inkWidth(m, scripture, 0.04)
+		p.text(run{m, scripture, 640 - w/2, y + m.asc, 0.04}, fade(white, 0.9))
+	}
+}

@@ -14,15 +14,16 @@ import (
 
 	"github.com/golang/freetype"
 	"github.com/golang/freetype/truetype"
-	"golang.org/x/image/font"
 	xdraw "golang.org/x/image/draw"
+	"golang.org/x/image/font"
 
 	epfont "easyPreparation_1.0/internal/font"
 )
 
 // GenerateConfig — 썸네일 생성 설정
 type GenerateConfig struct {
-	BackgroundPath string // 배경 이미지 경로
+	BackgroundPath  string      // 배경 이미지 경로
+	BackgroundImage image.Image // 배경 그림을 직접 줄 때 (nil 이면 BackgroundPath 를 읽는다)
 
 	// Legacy fields (backward compat)
 	Title    string // DEPRECATED: DateLabel이 비어 있을 때 fallback
@@ -37,7 +38,7 @@ type GenerateConfig struct {
 	LogoSizePercent float64 // 5~30 (캔버스 폭 %)
 
 	FontName   string      // 폰트명 (빈 값 → NanumBrush 기본) — legacy
-	TextStyles *TextStyles  // 영역별 텍스트 스타일 (nil이면 기본값)
+	TextStyles *TextStyles // 영역별 텍스트 스타일 (nil이면 기본값)
 
 	OutputPath string // 출력 경로
 	Width      int    // 1280 (YouTube 표준)
@@ -64,13 +65,17 @@ func Generate(cfg GenerateConfig) (string, error) {
 	}
 	effectiveScripture := cfg.Scripture
 
-	// 2. 배경 이미지 로드
-	bg, err := loadImage(cfg.BackgroundPath)
-	if err != nil {
-		// fallback: 어두운 그라데이션 배경
-		solid := image.NewRGBA(image.Rect(0, 0, cfg.Width, cfg.Height))
-		draw.Draw(solid, solid.Bounds(), &image.Uniform{color.RGBA{25, 25, 55, 255}}, image.Point{}, draw.Src)
-		bg = solid
+	// 2. 배경 이미지 로드 (BackgroundImage 를 받았으면 그것을 쓴다)
+	bg := cfg.BackgroundImage
+	if bg == nil {
+		loaded, err := loadImage(cfg.BackgroundPath)
+		if err != nil {
+			// fallback: 어두운 그라데이션 배경
+			solid := image.NewRGBA(image.Rect(0, 0, cfg.Width, cfg.Height))
+			draw.Draw(solid, solid.Bounds(), &image.Uniform{color.RGBA{25, 25, 55, 255}}, image.Point{}, draw.Src)
+			loaded = solid
+		}
+		bg = loaded
 	}
 
 	// 3. 1280x720 cover-crop 스케일 (비율 유지, 중앙 크롭 — 세로 사진도 전체 채움)
@@ -188,11 +193,21 @@ func Generate(cfg GenerateConfig) (string, error) {
 	return cfg.OutputPath, nil
 }
 
-// composeLogo — 로고 이미지를 캔버스에 합성
+// composeLogo — 로고 이미지를 캔버스에 합성 (모서리에서 4px)
 func composeLogo(canvas *image.RGBA, cfg GenerateConfig) error {
+	resized, logoRect, err := placeLogo(cfg, 4)
+	if err != nil {
+		return err
+	}
+	draw.Draw(canvas, logoRect, resized, image.Point{}, draw.Over)
+	return nil
+}
+
+// placeLogo — 로고를 캔버스 폭에 맞춰 줄이고, 모서리에서 padding 만큼 띄운 자리를 정한다 (새 틀은 이 자리를 피해 글자를 놓는다)
+func placeLogo(cfg GenerateConfig, padding int) (*image.RGBA, image.Rectangle, error) {
 	logoImg, err := loadImage(cfg.LogoPath)
 	if err != nil {
-		return fmt.Errorf("로고 로드 실패: %w", err)
+		return nil, image.Rectangle{}, fmt.Errorf("로고 로드 실패: %w", err)
 	}
 
 	// 로고 크기 결정
@@ -205,7 +220,7 @@ func composeLogo(canvas *image.RGBA, cfg GenerateConfig) error {
 	origW := origBounds.Dx()
 	origH := origBounds.Dy()
 	if origW == 0 || origH == 0 {
-		return fmt.Errorf("로고 크기가 0")
+		return nil, image.Rectangle{}, fmt.Errorf("로고 크기가 0")
 	}
 	logoH := int(float64(logoW) * float64(origH) / float64(origW))
 
@@ -214,7 +229,6 @@ func composeLogo(canvas *image.RGBA, cfg GenerateConfig) error {
 	xdraw.CatmullRom.Scale(resized, resized.Bounds(), logoImg, logoImg.Bounds(), xdraw.Over, nil)
 
 	// 위치 결정
-	const padding = 4
 	var x, y int
 	switch cfg.LogoPosition {
 	case "top-left":
@@ -227,9 +241,7 @@ func composeLogo(canvas *image.RGBA, cfg GenerateConfig) error {
 		x, y = cfg.Width-logoW-padding, cfg.Height-logoH-padding
 	}
 
-	logoRect := image.Rect(x, y, x+logoW, y+logoH)
-	draw.Draw(canvas, logoRect, resized, image.Point{}, draw.Over)
-	return nil
+	return resized, image.Rect(x, y, x+logoW, y+logoH), nil
 }
 
 // drawTextCenteredWithShadow — 텍스트 + 그림자 합성 (단방향, 테두리 없음)

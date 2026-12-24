@@ -113,6 +113,17 @@ type ThumbnailConfig struct {
 	LogoPosition    string                  `json:"logoPosition,omitempty"`    // "bottom-right" | "bottom-left" | "top-right" | "top-left"
 	LogoSizePercent float64                 `json:"logoSizePercent,omitempty"` // 5~30 (캔버스 폭 %), 0=없음
 	TextStyles      *TextStyles             `json:"textStyles,omitempty"`
+	Layout          string                  `json:"layout,omitempty"` // 틀: "classic"(지금 모양) | "center" | "left" | "card". 빈 값은 고른 적 없음 — EffectiveLayout 참고
+}
+
+// EffectiveLayout — 고른 틀. 고른 적이 없거나(빈 값) 모르는 값이면 틀 1(가운데 정렬)이다.
+// 빈 값을 틀 1 로 보는 것은 설정을 읽는 여기서만 한다. Generate 는 틀을 모르고 언제나 지금 모양을 그린다
+func (c *ThumbnailConfig) EffectiveLayout() string {
+	switch c.Layout {
+	case LayoutClassic, LayoutCenter, LayoutLeft, LayoutCard:
+		return c.Layout
+	}
+	return LayoutCenter
 }
 
 // DefaultTheme — 예배 유형별 기본 테마

@@ -103,3 +103,18 @@ func TestWrapText(t *testing.T) {
 		}
 	}
 }
+
+func TestEffectiveLayout(t *testing.T) {
+	for saved, want := range map[string]string{
+		"":        LayoutCenter, // 고른 적 없음 → 틀 1
+		"classic": LayoutClassic,
+		"center":  LayoutCenter,
+		"left":    LayoutLeft,
+		"card":    LayoutCard,
+		"nope":    LayoutCenter,
+	} {
+		if got := (&ThumbnailConfig{Layout: saved}).EffectiveLayout(); got != want {
+			t.Errorf("layout %q: got %q, want %q", saved, got, want)
+		}
+	}
+}
