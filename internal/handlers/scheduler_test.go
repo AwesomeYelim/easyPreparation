@@ -3,6 +3,8 @@ package handlers
 import (
 	"testing"
 	"time"
+
+	"easyPreparation_1.0/internal/thumbnail"
 )
 
 func TestDueScheduleStep(t *testing.T) {
@@ -62,5 +64,31 @@ func TestOperatorActiveWithin(t *testing.T) {
 	orderMu.Unlock()
 	if operatorActiveWithin(time.Hour) {
 		t.Error("2시간 전 활동은 진행 중이 아니어야 한다")
+	}
+}
+
+// 기념 예배 순서를 오늘 프로젝터에 보냈으면 방송 시작은 요일과 상관없이 기념 예배로 판단한다
+func TestResolveCurrentWorshipTypeSpecial(t *testing.T) {
+	orderMu.Lock()
+	savedType, savedActivity := currentWorshipType, lastOperatorActivity
+	currentWorshipType = thumbnail.SpecialWorship
+	lastOperatorActivity = time.Now()
+	orderMu.Unlock()
+	defer func() {
+		orderMu.Lock()
+		currentWorshipType, lastOperatorActivity = savedType, savedActivity
+		orderMu.Unlock()
+	}()
+
+	if got := resolveCurrentWorshipType(); got != thumbnail.SpecialWorship {
+		t.Errorf("기념 예배 순서를 오늘 보냈는데 %q 로 판단함", got)
+	}
+
+	// 다른 예배 순서를 올리면 기념 예배로 보지 않는다 (기존 요일 판단으로 간다)
+	orderMu.Lock()
+	currentWorshipType = "main_worship"
+	orderMu.Unlock()
+	if liveSpecialWorshipToday() {
+		t.Error("주일예배 순서가 올라가 있는데 기념 예배로 판단함")
 	}
 }

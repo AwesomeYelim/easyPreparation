@@ -92,7 +92,12 @@ func loadScheduleConfig() ScheduleConfig {
 // resolveCurrentWorshipType — 오늘 요일의 스케줄 항목 중 현재 시각과 가장 가까운 예배 종류 반환
 // (수동 "방송 시작" 버튼이 어떤 예배인지 하드코딩 없이 판단할 수 있도록)
 // entry.Enabled(자동 시작 on/off)는 무관 — 요일/시각 데이터는 자동 스케줄러가 꺼져 있어도 유효한 예배 일정
+// 기념 예배는 예약표에 없으므로, 기념 예배 순서를 프로젝터에 올려 둔 날은 요일과 상관없이 기념 예배로 본다
 func resolveCurrentWorshipType() string {
+	if liveSpecialWorshipToday() {
+		return thumbnail.SpecialWorship
+	}
+
 	scheduleMu.RLock()
 	conf := scheduleConf
 	scheduleMu.RUnlock()
@@ -120,6 +125,24 @@ func resolveCurrentWorshipType() string {
 		return "main_worship"
 	}
 	return best
+}
+
+// liveSpecialWorshipToday — 프로젝터에 올라가 있는 순서가 기념 예배이고, 그것이 오늘 예배인지.
+// 오늘 운영자가 순서를 보내거나 넘겼으면 오늘 예배로 본다. 앱을 다시 켜면 그 시각이 지워지므로
+// 오늘 날짜로 기념 예배가 등록돼 있는 경우도 오늘 예배로 본다. 지난 기념 예배 순서가 남아 있기만 한 날은 아니다.
+func liveSpecialWorshipToday() bool {
+	orderMu.RLock()
+	wt, last := currentWorshipType, lastOperatorActivity
+	orderMu.RUnlock()
+	if wt != thumbnail.SpecialWorship {
+		return false
+	}
+	now := time.Now()
+	if !last.IsZero() && last.Year() == now.Year() && last.YearDay() == now.YearDay() {
+		return true
+	}
+	cfg, err := thumbnail.LoadConfig()
+	return err == nil && cfg.SpecialOn(now) != nil
 }
 
 func saveScheduleConfig(conf ScheduleConfig) {

@@ -47,6 +47,7 @@ ProShell (CSS Grid: 48px | seqPanel | 1fr | inspPanel  ×  44px | 1fr | 90px)
 - 편집 상태 → `worshipOrderState` Recoil atom 직접 저장 (`useState` 복사 금지)
 - `info` 필드: `c_edit`(찬송), `b_edit`(성경), `edit`(기도자), `"-"`(고정)
 - 새 예배 타입 → `recoilState.ts` WorshipType + config JSON + Go validWorshipTypes
+- 기념 예배(`special_worship`, 12-24): 저장본이 없으면 서버가 주일예배 순서를 돌려준다(거기서 고치면 따로 저장). 썸네일·방송 제목은 그 날짜로 등록된 기념 예배(썸네일 탭 목록, 저장 키는 `specials` 그대로)의 이름·배경을 쓴다. 브라우저에 저장된 예전 `ep_worship_order` 에는 이 칸이 없으므로 `worshipOrder[type] ?? []` 로 읽는다
 
 ## 주보 편집 화면 (`app/bulletin/components`)
 

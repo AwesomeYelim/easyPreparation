@@ -149,6 +149,47 @@ func TestWorshipOrderRejectsEmpty(t *testing.T) {
 	}
 }
 
+// 기념 예배 순서는 만든 적이 없으면 주일예배 순서에서 시작하고, 저장한 뒤에는 자기 순서를 돌려준다
+func TestSpecialWorshipOrderStartsFromMain(t *testing.T) {
+	get := func(worshipType string) []map[string]interface{} {
+		w := httptest.NewRecorder()
+		WorshipOrderHandler(w, httptest.NewRequest(http.MethodGet, "/api/worship-order?type="+worshipType, nil))
+		if w.Code != http.StatusOK {
+			t.Fatalf("GET %s: status %d", worshipType, w.Code)
+		}
+		var items []map[string]interface{}
+		if err := json.NewDecoder(w.Body).Decode(&items); err != nil {
+			t.Fatalf("GET %s JSON decode error: %v", worshipType, err)
+		}
+		return items
+	}
+	put := func(body string) {
+		w := httptest.NewRecorder()
+		WorshipOrderHandler(w, httptest.NewRequest(http.MethodPut, "/api/worship-order", bytes.NewReader([]byte(body))))
+		if w.Code != http.StatusOK {
+			t.Fatalf("PUT %s: status %d", body, w.Code)
+		}
+	}
+
+	// TestMain 이 정한 임시 폴더 (실제 config 는 건드리지 않는다)
+	specialFile := filepath.Join(os.Getenv("EASYPREP_DATA_DIR"), "config", "special_worship.json")
+	_ = os.Remove(specialFile)
+	defer os.Remove(specialFile)
+
+	put(`{"type":"main_worship","items":[{"title":"찬송","info":"c_edit"},{"title":"말씀","info":"edit"}]}`)
+	if items := get("special_worship"); len(items) != 2 {
+		t.Fatalf("기념 예배 첫 순서: 주일예배 2개 항목을 기대했는데 %d개", len(items))
+	}
+
+	put(`{"type":"special_worship","items":[{"title":"성탄 찬송","info":"c_edit"}]}`)
+	if items := get("special_worship"); len(items) != 1 || items[0]["title"] != "성탄 찬송" {
+		t.Fatalf("기념 예배 저장 뒤: 자기 순서 1개를 기대했는데 %v", items)
+	}
+	if items := get("main_worship"); len(items) != 2 {
+		t.Fatalf("기념 예배를 저장했는데 주일예배 순서가 바뀜: %d개", len(items))
+	}
+}
+
 // ---------- 3. Display 상태 ----------
 
 func TestSmokeDisplayStatus(t *testing.T) {

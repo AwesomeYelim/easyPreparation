@@ -53,10 +53,11 @@ func CreateBulletin(data map[string]interface{}) {
 
 	// 파일명 생성: "sun_202411_3.pdf"
 	worshipPrefix := map[string]string{
-		"main_worship":  "sun",
-		"after_worship": "after",
-		"wed_worship":   "wed",
-		"fri_worship":   "fri",
+		"main_worship":    "sun",
+		"after_worship":   "after",
+		"wed_worship":     "wed",
+		"fri_worship":     "fri",
+		"special_worship": "special",
 	}
 	prefix := worshipPrefix[target]
 	if prefix == "" {

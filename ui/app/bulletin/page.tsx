@@ -13,6 +13,8 @@ import { useRecoilState, useRecoilValue, useSetRecoilState } from "recoil";
 import { ResultPart } from "./components/ResultPage";
 import { useWS } from "@/components/WebSocketProvider";
 
+const EMPTY_ORDER: WorshipOrderItem[] = [];
+
 export default function Bulletin() {
   const [selectedWorshipType, setSelectedWorshipTypeRaw] = useState<WorshipType>(() => {
     if (typeof window !== "undefined") {
@@ -27,11 +29,12 @@ export default function Bulletin() {
     }
   };
   const [worshipOrder, setWorshipOrder] = useRecoilState(worshipOrderState);
-  const selectedInfo = worshipOrder[selectedWorshipType];
+  // 브라우저에 저장돼 있던 예전 값에는 나중에 생긴 예배 종류(기념 예배) 칸이 없다 → 빈 순서로 본다
+  const selectedInfo = worshipOrder[selectedWorshipType] ?? EMPTY_ORDER;
   const setSelectedInfo: React.Dispatch<React.SetStateAction<WorshipOrderItem[]>> = (updater) => {
     setWorshipOrder((prev) => ({
       ...prev,
-      [selectedWorshipType]: typeof updater === "function" ? updater(prev[selectedWorshipType]) : updater,
+      [selectedWorshipType]: typeof updater === "function" ? updater(prev[selectedWorshipType] ?? EMPTY_ORDER) : updater,
     }));
   };
   const userInfo = useRecoilValue(userInfoState);
@@ -271,6 +274,7 @@ export default function Bulletin() {
     after_worship: "오후예배",
     wed_worship: "수요예배",
     fri_worship: "금요예배",
+    special_worship: "기념 예배",
   };
 
   return (
@@ -289,6 +293,7 @@ export default function Bulletin() {
             <option value="after_worship">오후예배</option>
             <option value="wed_worship">수요예배</option>
             <option value="fri_worship">금요예배</option>
+            <option value="special_worship">기념 예배</option>
           </select>
 
           {/* 주보 시안 선택 드롭다운 */}

@@ -14,6 +14,7 @@ const WORSHIP_LABELS: Record<string, string> = {
   after_worship: "오후예배",
   wed_worship: "수요예배",
   fri_worship: "금요예배",
+  special_worship: "기념 예배",
 };
 
 const BASE_URL =
@@ -415,8 +416,9 @@ export default function InspectorSpecialTab() {
     setPreviewSelectVal(val);
     setActiveArea(null);
     if (val.startsWith("special:")) {
+      // 등록한 기념 예배를 고르면 그 날짜의 기념 예배 순서로 미리 본다
       setPreviewDate(val.slice(8));
-      setPreviewType("main_worship");
+      setPreviewType("special_worship");
     } else {
       setPreviewType(val);
     }
@@ -437,7 +439,7 @@ export default function InspectorSpecialTab() {
     const dd = String(d.getDate()).padStart(2, "0");
 
     let typeLabel = WORSHIP_LABELS[previewType] || "예배";
-    // 기념 주일 오버라이드
+    // 기념 예배 오버라이드
     const special = thumbConfig?.specials.find((s) => s.date === previewDate);
     if (special) {
       if (special.titleOverride) typeLabel = special.titleOverride;
@@ -448,7 +450,7 @@ export default function InspectorSpecialTab() {
 
   // 배경 이미지 URL
   const bgUrl = useMemo(() => {
-    // 기념 주일 커스텀 배경 확인
+    // 기념 예배 커스텀 배경 확인
     const special = thumbConfig?.specials.find((s) => s.date === previewDate);
     if (special?.background) {
       return apiClient.getThumbnailImageUrl(special.background);
@@ -654,7 +656,7 @@ export default function InspectorSpecialTab() {
             <option key={k} value={k} className="bg-[#2c2c2c]">{v}</option>
           ))}
           {thumbConfig.specials.length > 0 && (
-            <optgroup label="── 기념 주일 ──" className="bg-[#2c2c2c]">
+            <optgroup label="── 등록한 기념 예배 ──" className="bg-[#2c2c2c]">
               {thumbConfig.specials.map((s) => (
                 <option key={s.date} value={`special:${s.date}`} className="bg-[#2c2c2c]">
                   {s.label} ({s.date.slice(2).replace(/-/g, ".")})
@@ -673,7 +675,7 @@ export default function InspectorSpecialTab() {
 
       {previewSpecial && (
         <div className="text-[10px] text-[#60a5fa] bg-[#1e3a5f] px-2 py-1.5 rounded-md font-medium">
-          기념주일 적용: {previewSpecial.label}
+          기념 예배 적용: {previewSpecial.label}
           {previewSpecial.background ? " (커스텀 배경)" : " (기본 배경)"}
         </div>
       )}
@@ -844,10 +846,10 @@ export default function InspectorSpecialTab() {
 
       <div className="h-px bg-white/10" />
 
-      {/* 기념 주일 목록 */}
-      <div className="text-[10px] font-semibold text-[#ccc]">기념 주일</div>
+      {/* 기념 예배 목록 */}
+      <div className="text-[10px] font-semibold text-[#ccc]">기념 예배</div>
       {thumbConfig.specials.length === 0 && (
-        <div className="text-[10px] text-[#666] py-1">등록된 기념 주일이 없습니다</div>
+        <div className="text-[10px] text-[#666] py-1">등록된 기념 예배가 없습니다</div>
       )}
       {thumbConfig.specials.map((s, i) => (
         <div

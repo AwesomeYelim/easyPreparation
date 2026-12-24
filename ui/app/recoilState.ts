@@ -2,7 +2,7 @@ import { atom } from "recoil";
 import { WorshipOrderItem, UserChurchInfo, SongBlock, UserSettings, LicenseStatus } from "@/types";
 
 // 예배 타입 키만 모아두기
-export type WorshipType = "main_worship" | "after_worship" | "wed_worship" | "fri_worship";
+export type WorshipType = "main_worship" | "after_worship" | "wed_worship" | "fri_worship" | "special_worship";
 
 // localStorage 영속화 effect (atoms 선언 전에 정의)
 // setTimeout(0)으로 React 하이드레이션 완료 후에 setSelf를 실행해 서버/클라이언트 HTML 불일치(hydration error) 방지
@@ -39,6 +39,7 @@ export const worshipOrderState = atom<Record<WorshipType, WorshipOrderItem[]>>({
     after_worship: [],
     wed_worship: [],
     fri_worship: [],
+    special_worship: [],
   },
   effects: [localStorageEffect<Record<WorshipType, WorshipOrderItem[]>>("ep_worship_order")],
 });

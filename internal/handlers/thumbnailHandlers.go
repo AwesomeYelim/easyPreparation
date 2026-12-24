@@ -303,6 +303,9 @@ func generateThumbnailWithOverridesAt(worshipType string, date time.Time, header
 	} else {
 		labels := map[string]string{"main_worship": "주일예배", "after_worship": "오후예배", "wed_worship": "수요예배", "fri_worship": "금요예배"}
 		typeLabel := labels[worshipType]
+		if worshipType == thumbnail.SpecialWorship {
+			typeLabel = cfg.SpecialLabel(date) // 그 날짜로 등록된 기념 예배 이름 (예: "성탄예배")
+		}
 		if typeLabel == "" {
 			typeLabel = "예배"
 		}
@@ -535,10 +538,11 @@ func ThumbnailGeneratedListHandler(w http.ResponseWriter, r *http.Request) {
 	}
 
 	worshipTypeLabels := map[string]string{
-		"main_worship":  "주일예배",
-		"after_worship": "오후예배",
-		"wed_worship":   "수요예배",
-		"fri_worship":   "금요예배",
+		"main_worship":    "주일예배",
+		"after_worship":   "오후예배",
+		"wed_worship":     "수요예배",
+		"fri_worship":     "금요예배",
+		"special_worship": "기념 예배",
 	}
 
 	var items []GeneratedItem

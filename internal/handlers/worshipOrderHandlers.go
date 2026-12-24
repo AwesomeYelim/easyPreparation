@@ -15,10 +15,11 @@ import (
 
 // 허용할 예배 타입 (path traversal 방지)
 var validWorshipTypes = map[string]bool{
-	"main_worship":  true,
-	"after_worship": true,
-	"wed_worship":   true,
-	"fri_worship":   true,
+	"main_worship":    true,
+	"after_worship":   true,
+	"wed_worship":     true,
+	"fri_worship":     true,
+	"special_worship": true, // 기념 예배 (성탄예배 등) — 썸네일은 그 날짜로 등록된 기념 예배를 따른다
 }
 
 // WorshipOrderHandler — GET/PUT /api/worship-order
@@ -50,6 +51,10 @@ func getWorshipOrder(w http.ResponseWriter, r *http.Request) {
 	filePath := filepath.Join(execPath, "config", worshipType+".json")
 
 	data, err := safefile.ReadJSONWithRecovery(filePath)
+	if err != nil && worshipType == "special_worship" {
+		// 기념 예배 순서를 아직 만든 적이 없으면 주일예배 순서에서 시작한다 (고치면 special_worship.json 에 따로 저장된다)
+		data, err = safefile.ReadJSONWithRecovery(filepath.Join(execPath, "config", "main_worship.json"))
+	}
 	if err != nil {
 		// 파일 없으면 빈 배열 반환
 		w.Header().Set("Content-Type", "application/json")

@@ -122,12 +122,46 @@ type DefaultTheme struct {
 	DescriptionFormat string `json:"descriptionFormat,omitempty"`
 }
 
-// SpecialDate — 기념 주일 설정
+// SpecialDate — 기념 예배 설정 (날짜·이름·배경)
 type SpecialDate struct {
 	Date          string `json:"date"`          // "2026-04-05"
 	Label         string `json:"label"`         // "부활절 예배"
 	Background    string `json:"background"`    // 커스텀 배경 경로
 	TitleOverride string `json:"titleOverride"` // 타이틀 전체 오버라이드
+}
+
+// SpecialWorship — 기념 예배 순서(config/special_worship.json)의 예배 종류 키
+const SpecialWorship = "special_worship"
+
+const (
+	// 기념 예배 기본 제목 형식. {label} 은 그 날짜로 등록된 기념 예배 이름으로 바뀐다
+	defaultSpecialTitleFormat = "{sermonTitle} ({scripture}) | {month}월 {weekOrd} {label}"
+	// 그 날짜로 등록된 기념 예배가 없을 때 쓰는 이름
+	defaultSpecialLabel = "기념 예배"
+)
+
+// SpecialOn — 그 날짜로 등록된 기념 예배 (없으면 nil)
+func (c *ThumbnailConfig) SpecialOn(date time.Time) *SpecialDate {
+	dateStr := date.Format("2006-01-02")
+	for i := range c.Specials {
+		if c.Specials[i].Date == dateStr {
+			return &c.Specials[i]
+		}
+	}
+	return nil
+}
+
+// SpecialLabel — 기념 예배 순서로 드리는 예배의 이름. 그 날짜로 등록된 이름을 쓰고, 없으면 "기념 예배"
+func (c *ThumbnailConfig) SpecialLabel(date time.Time) string {
+	if s := c.SpecialOn(date); s != nil {
+		if s.TitleOverride != "" {
+			return s.TitleOverride
+		}
+		if s.Label != "" {
+			return s.Label
+		}
+	}
+	return defaultSpecialLabel
 }
 
 func thumbnailConfigPath() string {
@@ -161,11 +195,27 @@ func SaveConfig(cfg *ThumbnailConfig) error {
 	return os.WriteFile(thumbnailConfigPath(), data, 0644)
 }
 
-// ResolveTheme — 예배 유형 + 날짜 + 말씀 제목/성경봉독으로 배경/타이틀 결정 (기념 주일은 주일예배만 적용)
+// ResolveTheme — 예배 유형 + 날짜 + 말씀 제목/성경봉독으로 배경/타이틀 결정
+// (등록된 기념 예배는 그 날짜의 주일예배와 기념 예배 순서에만 적용)
 func (c *ThumbnailConfig) ResolveTheme(worshipType string, date time.Time, sermonTitle, scripture string) (bgPath, title string) {
 	dateStr := date.Format("2006-01-02")
 
-	// 기념 주일 체크 — main_worship에만 적용
+	// 기념 예배 순서 — 그 날짜로 등록된 기념 예배의 이름·배경을 쓴다 (등록이 없으면 "기념 예배"·기본 배경)
+	if worshipType == SpecialWorship {
+		d := c.Defaults[worshipType]
+		bg := d.Background
+		if s := c.SpecialOn(date); s != nil && s.Background != "" {
+			bg = s.Background
+		}
+		format := d.TitleFormat
+		if format == "" {
+			format = defaultSpecialTitleFormat
+		}
+		format = strings.ReplaceAll(format, "{label}", c.SpecialLabel(date))
+		return bg, tidyTitle(FormatTitle(format, date, sermonTitle, scripture))
+	}
+
+	// 주일예배가 기념 예배 날짜와 겹치는 경우 — main_worship에만 적용
 	if worshipType == "main_worship" {
 		for _, s := range c.Specials {
 			if s.Date == dateStr {
