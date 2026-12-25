@@ -28,11 +28,44 @@ var srv *http.Server
 // ServerError — 서버 시작 에러를 외부로 전달하기 위한 채널
 var ServerError = make(chan error, 1)
 
+// routeMux — 라우트를 등록받는 쪽. 테스트는 등록되는 경로를 기록하는 것을 넘긴다
+type routeMux interface {
+	Handle(pattern string, handler http.Handler)
+	HandleFunc(pattern string, handler func(http.ResponseWriter, *http.Request))
+}
+
 // StartServer — HTTP 서버를 시작합니다.
 // readyCh가 nil이 아니면 리슨 준비 완료 시 닫힙니다.
 func StartServer(dataChan chan types.DataEnvelope, readyCh ...chan struct{}) {
 	mux := http.NewServeMux()
+	registerRoutes(mux, dataChan)
 
+	// net.Listen으로 포트 바인딩 — 준비 완료 시점 감지 가능
+	ln, err := net.Listen("tcp", "0.0.0.0:8080")
+	if err != nil {
+		ServerError <- fmt.Errorf("포트 8080이 이미 사용 중입니다.\n다른 easyPreparation 또는 프로그램이 실행 중인지 확인해주세요.\n\n상세: %v", err)
+		return
+	}
+
+	srv = &http.Server{Handler: mux}
+
+	fmt.Println("Server running on http://localhost:8080")
+
+	// cloudflared 터널 자동 시작
+	go handlers.StartTunnel("8080")
+
+	// 준비 완료 신호 전송
+	if len(readyCh) > 0 && readyCh[0] != nil {
+		close(readyCh[0])
+	}
+
+	if err := srv.Serve(ln); err != nil && err != http.ErrServerClosed {
+		ServerError <- fmt.Errorf("서버 오류: %v", err)
+	}
+}
+
+// registerRoutes — 모든 라우트를 등록한다. 포트를 열지 않고 라우트 표를 테스트할 수 있게 StartServer 에서 떼어 두었다
+func registerRoutes(mux routeMux, dataChan chan types.DataEnvelope) {
 	mux.HandleFunc("/ws", handlers.WebSocketHandler)
 	mux.Handle("/submit", handlers.SubmitHandler(dataChan))
 	mux.Handle("/download", middleware.CORS(http.HandlerFunc(handlers.DownloadPDFHandler)))
@@ -275,29 +308,6 @@ func StartServer(dataChan chan types.DataEnvelope, readyCh ...chan struct{}) {
 			}
 			http.Redirect(w, r, "http://"+host+":3000/mobile/", http.StatusFound)
 		})
-	}
-
-	// net.Listen으로 포트 바인딩 — 준비 완료 시점 감지 가능
-	ln, err := net.Listen("tcp", "0.0.0.0:8080")
-	if err != nil {
-		ServerError <- fmt.Errorf("포트 8080이 이미 사용 중입니다.\n다른 easyPreparation 또는 프로그램이 실행 중인지 확인해주세요.\n\n상세: %v", err)
-		return
-	}
-
-	srv = &http.Server{Handler: mux}
-
-	fmt.Println("Server running on http://localhost:8080")
-
-	// cloudflared 터널 자동 시작
-	go handlers.StartTunnel("8080")
-
-	// 준비 완료 신호 전송
-	if len(readyCh) > 0 && readyCh[0] != nil {
-		close(readyCh[0])
-	}
-
-	if err := srv.Serve(ln); err != nil && err != http.ErrServerClosed {
-		ServerError <- fmt.Errorf("서버 오류: %v", err)
 	}
 }
 
