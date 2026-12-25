@@ -18,7 +18,6 @@ import (
 	"github.com/andreykaipov/goobs/api/requests/inputs"
 	"github.com/andreykaipov/goobs/api/requests/sceneitems"
 	"github.com/andreykaipov/goobs/api/requests/scenes"
-	"github.com/andreykaipov/goobs/api/requests/transitions"
 	"github.com/andreykaipov/goobs/api/typedefs"
 	"github.com/gorilla/websocket"
 )
@@ -62,10 +61,9 @@ type Manager struct {
 	currentScene string
 	transitionMs int // OBS 에 설정된 현재 전환 길이 (선전환 때 읽어 둔 값)
 	stopCh       chan struct{}
-	fadeCancel   chan struct{} // 현재 fadeBack 타이머 취소용
-	loopStarted  bool          // connectLoop 고루틴 실행 여부
-	onConnect    func()        // OBS 연결 성공 시 호출되는 훅
-	refreshOnce  sync.Once     // 앱 실행 후 첫 연결 때 브라우저 소스를 한 번 새로고침
+	loopStarted  bool      // connectLoop 고루틴 실행 여부
+	onConnect    func()    // OBS 연결 성공 시 호출되는 훅
+	refreshOnce  sync.Once // 앱 실행 후 첫 연결 때 브라우저 소스를 한 번 새로고침
 }
 
 // SetOnConnectHook — OBS 연결 성공 직후 실행될 콜백 등록 (YouTube 스트림 키 동기화 등)
@@ -295,104 +293,6 @@ func (m *Manager) SetSceneDirect(sceneName string) {
 	}()
 }
 
-// CancelFadeBack — 진행 중인 fadeBack 타이머 취소
-func (m *Manager) CancelFadeBack() {
-	if m == nil {
-		return
-	}
-	m.mu.Lock()
-	if m.fadeCancel != nil {
-		select {
-		case <-m.fadeCancel:
-		default:
-			close(m.fadeCancel)
-		}
-		m.fadeCancel = nil
-	}
-	m.mu.Unlock()
-}
-
-// SwitchSceneWithFadeBack — displayScene으로 전환 후 N초 뒤 fade로 camera 복귀
-// 찬양/찬송 항목용: display(가사/악보) 보여줬다가 fade out → camera
-func (m *Manager) SwitchSceneWithFadeBack(title string) {
-	if m == nil || !m.enabled {
-		return
-	}
-
-	m.mu.RLock()
-	client := m.client
-	connected := m.connected
-	m.mu.RUnlock()
-
-	if !connected || client == nil {
-		return
-	}
-
-	// 기존 fadeBack 타이머 취소
-	m.CancelFadeBack()
-
-	// displayScene (monitor)으로 즉시 전환
-	displayScene := m.config.DisplayScene
-	m.mu.RLock()
-	current := m.currentScene
-	m.mu.RUnlock()
-
-	if current != displayScene {
-		params := scenes.NewSetCurrentProgramSceneParams().WithSceneName(displayScene)
-		_, err := client.Scenes.SetCurrentProgramScene(params)
-		if err != nil {
-			log.Printf("[obs] 씬 전환 실패 (%s → %s): %v", title, displayScene, err)
-			return
-		}
-		m.mu.Lock()
-		m.currentScene = displayScene
-		m.mu.Unlock()
-		log.Printf("[obs] 씬 전환: %s → %s (fade-back 예약)", title, displayScene)
-	}
-
-	// N초 후 fade로 camera 복귀
-	cancel := make(chan struct{})
-	m.mu.Lock()
-	m.fadeCancel = cancel
-	m.mu.Unlock()
-
-	go func() {
-		delay := time.Duration(m.config.FadeDelaySec) * time.Second
-		select {
-		case <-cancel:
-			return
-		case <-time.After(delay):
-		}
-
-		m.mu.RLock()
-		c := m.client
-		conn := m.connected
-		m.mu.RUnlock()
-		if !conn || c == nil {
-			return
-		}
-
-		// Fade 트랜지션 설정
-		tParams := transitions.NewSetCurrentSceneTransitionParams().WithTransitionName("Fade")
-		_, _ = c.Transitions.SetCurrentSceneTransition(tParams)
-		dParams := transitions.NewSetCurrentSceneTransitionDurationParams().WithTransitionDuration(float64(m.config.FadeMs))
-		_, _ = c.Transitions.SetCurrentSceneTransitionDuration(dParams)
-
-		// camera 씬으로 전환
-		cameraScene := m.config.CameraScene
-		sParams := scenes.NewSetCurrentProgramSceneParams().WithSceneName(cameraScene)
-		_, err := c.Scenes.SetCurrentProgramScene(sParams)
-		if err != nil {
-			log.Printf("[obs] fade-back 실패 → %s: %v", cameraScene, err)
-			return
-		}
-		m.mu.Lock()
-		m.currentScene = cameraScene
-		m.mu.Unlock()
-		log.Printf("[obs] fade-back: %s → %s (%dms)", displayScene, cameraScene, m.config.FadeMs)
-	}()
-}
-
 // GetStatus — 현재 OBS 연결 상태
 func (m *Manager) GetStatus() Status {
 	if m == nil || !m.enabled {
@@ -532,56 +432,6 @@ func (m *Manager) rawWSDial() (*websocket.Conn, error) {
 	}
 
 	return conn, nil
-}
-
-// GetStreamServiceInfo — OBS 스트림 서비스 타입과 broadcast_id 조회
-func (m *Manager) GetStreamServiceInfo() (serviceType, broadcastID string, err error) {
-	if m == nil || !m.enabled {
-		return "", "", fmt.Errorf("OBS 미연결")
-	}
-	m.mu.RLock()
-	connected := m.connected
-	m.mu.RUnlock()
-	if !connected {
-		return "", "", fmt.Errorf("OBS 미연결")
-	}
-
-	conn, err := m.rawWSDial()
-	if err != nil {
-		return "", "", err
-	}
-	defer conn.Close()
-
-	reqID := fmt.Sprintf("ep-info-%d", time.Now().UnixMilli())
-	if err := conn.WriteJSON(map[string]interface{}{
-		"op": 6,
-		"d": map[string]interface{}{
-			"requestType": "GetStreamServiceSettings",
-			"requestId":   reqID,
-			"requestData": map[string]interface{}{},
-		},
-	}); err != nil {
-		return "", "", fmt.Errorf("GetStreamServiceSettings 전송 실패: %w", err)
-	}
-	var resp struct {
-		Op int `json:"op"`
-		D  struct {
-			ResponseData struct {
-				StreamServiceType     string                 `json:"streamServiceType"`
-				StreamServiceSettings map[string]interface{} `json:"streamServiceSettings"`
-			} `json:"responseData"`
-		} `json:"d"`
-	}
-	if err := conn.ReadJSON(&resp); err != nil {
-		return "", "", fmt.Errorf("GetStreamServiceSettings 응답 실패: %w", err)
-	}
-	serviceType = resp.D.ResponseData.StreamServiceType
-	if s := resp.D.ResponseData.StreamServiceSettings; s != nil {
-		if v, ok := s["broadcast_id"].(string); ok {
-			broadcastID = v
-		}
-	}
-	return serviceType, broadcastID, nil
 }
 
 // GetStreamServiceSettings — 현재 OBS 스트림 서비스 설정 조회 (서버 URL, 스트림 키)
