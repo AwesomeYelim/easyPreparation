@@ -308,12 +308,12 @@ export default function BiblePage() {
   const getVersionName = (id: number) => versions.find((v) => v.id === id)?.name || "";
 
   return (
-    <div className="flex flex-col w-full overflow-hidden" style={{ height: "calc(100vh - 44px - 90px - 48px)" }}>
+    <div className="[container-type:inline-size] flex flex-col w-full overflow-hidden" style={{ height: "calc(100vh - 44px - 90px - 48px)" }}>
 
       {/* ── 상단 컨트롤 바 ── */}
       <div className="flex-shrink-0 flex flex-wrap items-center gap-x-2 gap-y-1.5 px-4 py-2 bg-pro-surface border-b border-pro-border">
-        {/* 좌측: 로고 + 버전 선택 */}
-        <div className="flex items-center gap-2 flex-shrink-0 min-w-0">
+        {/* 좌측: 로고 + 버전 선택 — contents 라서 좁으면 하나씩 다음 줄로 넘어간다 */}
+        <div className="contents">
           <h1 className="text-xl font-black tracking-tight text-pro-text whitespace-nowrap">Scripture Bible</h1>
           {versions.length > 1 && (
             <select
@@ -357,7 +357,7 @@ export default function BiblePage() {
         </div>
 
         {/* 우측: 선택 바 + 검색 */}
-        <div className="flex items-center gap-2 ml-auto flex-shrink-0">
+        <div className="flex flex-wrap items-center justify-end gap-2 ml-auto">
           {selectedVerses.size > 0 && selectedBook && (
             <button
               className="px-4 text-xs font-bold bg-secondary text-white rounded-lg hover:bg-secondary/90 active:scale-95 transition-all flex-shrink-0 flex flex-col items-center justify-center py-1 gap-0.5"
@@ -388,11 +388,11 @@ export default function BiblePage() {
         </div>
       </div>
 
-      {/* ── 본문 영역 ── */}
-      <div className="flex flex-1 min-h-0">
+      {/* ── 본문 영역 — 이 화면의 폭이 좁으면(양옆 패널을 연 좁은 창) 책 목록을 본문 위에 둔다 ── */}
+      <div className="flex [@container(max-width:400px)]:flex-col flex-1 min-h-0">
 
         {/* ── 좌측 사이드바 ── */}
-        <aside className="w-44 flex-shrink-0 flex flex-col bg-pro-elevated border-r border-pro-border overflow-hidden">
+        <aside className="w-44 [@container(max-width:400px)]:w-full [@container(max-width:400px)]:h-40 flex-shrink-0 flex flex-col bg-pro-elevated border-r border-pro-border overflow-hidden">
           {/* 구약/신약 탭 */}
           <div className="flex flex-shrink-0 border-b border-pro-border">
             <button
@@ -443,7 +443,7 @@ export default function BiblePage() {
         {/* ── 우측 메인 ── */}
         <main
           ref={versesRef}
-          className="flex-1 overflow-y-auto px-8 py-6 bg-pro-surface [&::-webkit-scrollbar]:w-1.5 [&::-webkit-scrollbar-thumb]:bg-pro-border/60 [&::-webkit-scrollbar-thumb]:rounded-full"
+          className="flex-1 overflow-y-auto px-8 [@container(max-width:400px)]:px-3 py-6 bg-pro-surface [&::-webkit-scrollbar]:w-1.5 [&::-webkit-scrollbar-thumb]:bg-pro-border/60 [&::-webkit-scrollbar-thumb]:rounded-full"
         >
 
           {/* ── 장 선택 그리드 ── */}
@@ -477,7 +477,7 @@ export default function BiblePage() {
                 >
                   ‹
                 </button>
-                <h3 className="text-xl font-bold text-pro-text min-w-40 text-center">
+                <h3 className="text-xl font-bold text-pro-text min-w-40 [@container(max-width:400px)]:min-w-0 text-center">
                   {selectedBook?.name_kor} {selectedChapter}장
                 </h3>
                 <button
@@ -575,7 +575,7 @@ export default function BiblePage() {
                 >
                   ‹
                 </button>
-                <h3 className="text-xl font-bold text-pro-text min-w-40 text-center">
+                <h3 className="text-xl font-bold text-pro-text min-w-40 [@container(max-width:400px)]:min-w-0 text-center">
                   {selectedBook?.name_kor} {selectedChapter}장
                 </h3>
                 <button

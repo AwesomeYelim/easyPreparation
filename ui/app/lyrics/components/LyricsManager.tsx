@@ -376,7 +376,7 @@ export default function LyricsManager() {
                   handler.add();
                 }
               }}
-              className="flex-1 px-4 py-2.5 text-sm border border-outline/50 border-r-0 rounded-l-lg bg-surface focus:outline-none focus:ring-1 focus:ring-secondary focus:border-secondary transition-all text-on-surface placeholder:text-on-surface-variant"
+              className="flex-1 min-w-0 px-4 py-2.5 text-sm border border-outline/50 border-r-0 rounded-l-lg bg-surface focus:outline-none focus:ring-1 focus:ring-secondary focus:border-secondary transition-all text-on-surface placeholder:text-on-surface-variant"
             />
             <button
               onClick={handler.add}

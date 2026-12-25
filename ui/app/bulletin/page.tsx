@@ -282,7 +282,7 @@ export default function Bulletin() {
           <TemplateSelector worshipType={selectedWorshipType} />
 
           {/* PDF + 프로젝터 버튼 — 모바일에서 한 줄 공유 */}
-          <div className="flex items-center gap-2 w-full sm:w-auto">
+          <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto">
             <button
               onClick={() => sendDataToGoServer()}
               disabled={loading}
