@@ -12,10 +12,6 @@ import (
 
 func SubmitHandler(dataChan chan types.DataEnvelope) http.Handler {
 	return middleware.CORS(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.Method == http.MethodOptions {
-			w.WriteHeader(http.StatusOK)
-			return
-		}
 		if r.Method != http.MethodPost {
 			httpx.Error(w, http.StatusMethodNotAllowed, "Invalid request method")
 			return

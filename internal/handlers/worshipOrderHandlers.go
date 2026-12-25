@@ -38,11 +38,6 @@ func worshipOrderReadPath(worshipType string) string {
 
 // WorshipOrderHandler — GET/PUT /api/worship-order
 func WorshipOrderHandler(w http.ResponseWriter, r *http.Request) {
-	if r.Method == http.MethodOptions {
-		w.WriteHeader(http.StatusOK)
-		return
-	}
-
 	switch r.Method {
 	case http.MethodGet:
 		getWorshipOrder(w, r)
@@ -122,11 +117,6 @@ func putWorshipOrder(w http.ResponseWriter, r *http.Request) {
 // WorshipOrderListHandler — GET /api/worship-order/list
 // 사용 가능한 예배 타입 목록 + 각각 파일 존재 여부 반환
 func WorshipOrderListHandler(w http.ResponseWriter, r *http.Request) {
-	if r.Method == http.MethodOptions {
-		w.WriteHeader(http.StatusOK)
-		return
-	}
-
 	execPath := path.ExecutePath("easyPreparation")
 	result := make(map[string]bool)
 	for t := range validWorshipTypes {

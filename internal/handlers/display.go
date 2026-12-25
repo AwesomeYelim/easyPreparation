@@ -661,10 +661,6 @@ func DisplayTmpHandler(w http.ResponseWriter, r *http.Request) {
 // DisplayOrderHandler — POST /display/order
 // 전체 예배 순서 수신 → 성경 본문 자동 조회 → WebSocket broadcast
 func DisplayOrderHandler(w http.ResponseWriter, r *http.Request) {
-	if r.Method == http.MethodOptions {
-		w.WriteHeader(http.StatusOK)
-		return
-	}
 	if r.Method != http.MethodPost {
 		httpx.Error(w, http.StatusMethodNotAllowed, "Method Not Allowed")
 		return
@@ -891,10 +887,6 @@ func installOrder(order []map[string]interface{}, worshipType string, churchName
 // 운영자 UI에서 원격 슬라이드 이동 (서브페이지 포함)
 // 서버는 currentIdx를 업데이트하지 않음 — display HTML이 position 메시지로 보고
 func DisplayNavigateHandler(w http.ResponseWriter, r *http.Request) {
-	if r.Method == http.MethodOptions {
-		w.WriteHeader(http.StatusOK)
-		return
-	}
 	var payload struct {
 		Direction  string `json:"direction"` // "next" | "prev" | "jump_sub"
 		SubPageIdx int    `json:"subPageIdx"`
@@ -917,10 +909,6 @@ func DisplayNavigateHandler(w http.ResponseWriter, r *http.Request) {
 
 // DisplayPushHandler — POST /display/push (단독 항목 push, 기존 호환)
 func DisplayPushHandler(w http.ResponseWriter, r *http.Request) {
-	if r.Method == http.MethodOptions {
-		w.WriteHeader(http.StatusOK)
-		return
-	}
 	if r.Method != http.MethodPost {
 		httpx.Error(w, http.StatusMethodNotAllowed, "Method Not Allowed")
 		return
@@ -959,10 +947,6 @@ func DisplayPushHandler(w http.ResponseWriter, r *http.Request) {
 // DisplayJumpHandler — POST /display/jump
 // 순서 목록에서 특정 항목으로 점프
 func DisplayJumpHandler(w http.ResponseWriter, r *http.Request) {
-	if r.Method == http.MethodOptions {
-		w.WriteHeader(http.StatusOK)
-		return
-	}
 	var payload struct {
 		Index      int `json:"index"`
 		SubPageIdx int `json:"subPageIdx"`
@@ -1010,10 +994,6 @@ func DisplayJumpHandler(w http.ResponseWriter, r *http.Request) {
 // DisplayLyricsOrderHandler — POST /display/lyrics-order
 // 가사 텍스트 → Display용 슬라이드 목록으로 변환하여 전송
 func DisplayLyricsOrderHandler(w http.ResponseWriter, r *http.Request) {
-	if r.Method == http.MethodOptions {
-		w.WriteHeader(http.StatusOK)
-		return
-	}
 	if r.Method != http.MethodPost {
 		httpx.Error(w, http.StatusMethodNotAllowed, "Method Not Allowed")
 		return
@@ -1071,10 +1051,6 @@ func DisplayLyricsOrderHandler(w http.ResponseWriter, r *http.Request) {
 // DisplayAppendHandler — POST /display/append
 // 기존 순서에 항목을 추가 (교체가 아닌 append)
 func DisplayAppendHandler(w http.ResponseWriter, r *http.Request) {
-	if r.Method == http.MethodOptions {
-		w.WriteHeader(http.StatusOK)
-		return
-	}
 	if r.Method != http.MethodPost {
 		httpx.Error(w, http.StatusMethodNotAllowed, "Method Not Allowed")
 		return
@@ -1158,10 +1134,6 @@ func DisplayAppendHandler(w http.ResponseWriter, r *http.Request) {
 // DisplayRemoveHandler — POST /display/remove
 // 순서 목록에서 특정 인덱스의 항목 제거
 func DisplayRemoveHandler(w http.ResponseWriter, r *http.Request) {
-	if r.Method == http.MethodOptions {
-		w.WriteHeader(http.StatusOK)
-		return
-	}
 	if r.Method != http.MethodPost {
 		httpx.Error(w, http.StatusMethodNotAllowed, "Method Not Allowed")
 		return
@@ -1210,10 +1182,6 @@ func DisplayRemoveHandler(w http.ResponseWriter, r *http.Request) {
 // DisplayItemPatchHandler — POST /display/item-patch
 // 개별 항목의 ptzPreset(조용히 업데이트)·hidden(WS item_hidden 으로 Display 에 알림) 필드를 고친다
 func DisplayItemPatchHandler(w http.ResponseWriter, r *http.Request) {
-	if r.Method == http.MethodOptions {
-		w.WriteHeader(http.StatusOK)
-		return
-	}
 	if r.Method != http.MethodPost {
 		httpx.Error(w, http.StatusMethodNotAllowed, "Method Not Allowed")
 		return
@@ -1311,10 +1279,6 @@ func persistPtzPresetToConfig(worshipType, key string, preset int) {
 // DisplayTimerHandler — POST /display/timer
 // 제어판에서 서버 타이머 직접 제어
 func DisplayTimerHandler(w http.ResponseWriter, r *http.Request) {
-	if r.Method == http.MethodOptions {
-		w.WriteHeader(http.StatusOK)
-		return
-	}
 	var payload struct {
 		Action string  `json:"action"` // enable/disable/toggle/repeat/restart/speed
 		Factor float64 `json:"factor"` // speed 조절 배율
@@ -1382,10 +1346,6 @@ func DisplayTimerHandler(w http.ResponseWriter, r *http.Request) {
 // DisplayReorderHandler — POST /display/reorder
 // 순서 목록에서 항목 위치 이동 (드래그 앤 드롭)
 func DisplayReorderHandler(w http.ResponseWriter, r *http.Request) {
-	if r.Method == http.MethodOptions {
-		w.WriteHeader(http.StatusOK)
-		return
-	}
 	if r.Method != http.MethodPost {
 		httpx.Error(w, http.StatusMethodNotAllowed, "Method Not Allowed")
 		return
@@ -1455,10 +1415,6 @@ func DisplayReorderHandler(w http.ResponseWriter, r *http.Request) {
 // DisplayChurchNameHandler — POST /display/church-name
 // 교회명 변경 시 Display에 즉시 반영
 func DisplayChurchNameHandler(w http.ResponseWriter, r *http.Request) {
-	if r.Method == http.MethodOptions {
-		w.WriteHeader(http.StatusOK)
-		return
-	}
 	if r.Method != http.MethodPost {
 		httpx.Error(w, http.StatusMethodNotAllowed, "Method Not Allowed")
 		return
@@ -1487,11 +1443,6 @@ func DisplayChurchNameHandler(w http.ResponseWriter, r *http.Request) {
 // DisplayStatusHandler — GET /display/status
 // 현재 상태 반환 (idx, 항목 목록, OBS 상태)
 func DisplayStatusHandler(w http.ResponseWriter, r *http.Request) {
-	if r.Method == http.MethodOptions {
-		w.WriteHeader(http.StatusOK)
-		return
-	}
-
 	orderMu.RLock()
 	items, idx, _ := getOrderSnapshotLocked()
 	subPageIdx := currentSubPageIdx

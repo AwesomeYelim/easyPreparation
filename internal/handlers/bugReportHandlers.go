@@ -452,10 +452,6 @@ func RetryPendingBugReports() {
 // BugReportHandler — POST /api/bug-report
 // body: {message, clientError, page}. ?preview=1 이면 보내지 않고 보낼 내용만 돌려준다.
 func BugReportHandler(w http.ResponseWriter, r *http.Request) {
-	if r.Method == http.MethodOptions {
-		w.WriteHeader(http.StatusOK)
-		return
-	}
 	if r.Method != http.MethodPost {
 		httpx.Error(w, http.StatusMethodNotAllowed, "Method Not Allowed")
 		return

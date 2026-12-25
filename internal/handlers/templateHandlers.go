@@ -33,10 +33,6 @@ func isImageExt(ext string) bool {
 
 // TemplateListHandler — GET /api/templates?category=display
 func TemplateListHandler(w http.ResponseWriter, r *http.Request) {
-	if r.Method == http.MethodOptions {
-		w.WriteHeader(http.StatusOK)
-		return
-	}
 	if r.Method != http.MethodGet {
 		httpx.Error(w, http.StatusMethodNotAllowed, "Method Not Allowed")
 		return
@@ -103,10 +99,6 @@ func TemplateListHandler(w http.ResponseWriter, r *http.Request) {
 
 // TemplateUploadHandler — POST /api/templates/upload (multipart: image, category, name)
 func TemplateUploadHandler(w http.ResponseWriter, r *http.Request) {
-	if r.Method == http.MethodOptions {
-		w.WriteHeader(http.StatusOK)
-		return
-	}
 	if r.Method != http.MethodPost {
 		httpx.Error(w, http.StatusMethodNotAllowed, "Method Not Allowed")
 		return
@@ -202,10 +194,6 @@ func TemplateUploadHandler(w http.ResponseWriter, r *http.Request) {
 
 // TemplateDeleteHandler — DELETE /api/templates/{category}/{filename}
 func TemplateDeleteHandler(w http.ResponseWriter, r *http.Request) {
-	if r.Method == http.MethodOptions {
-		w.WriteHeader(http.StatusOK)
-		return
-	}
 	if r.Method != http.MethodDelete {
 		httpx.Error(w, http.StatusMethodNotAllowed, "Method Not Allowed")
 		return
@@ -256,10 +244,6 @@ func TemplateDeleteHandler(w http.ResponseWriter, r *http.Request) {
 
 // TemplateServeHandler — GET /api/templates/{category}/{filename}
 func TemplateServeHandler(w http.ResponseWriter, r *http.Request) {
-	if r.Method == http.MethodOptions {
-		w.WriteHeader(http.StatusOK)
-		return
-	}
 	if r.Method != http.MethodGet {
 		httpx.Error(w, http.StatusMethodNotAllowed, "Method Not Allowed")
 		return

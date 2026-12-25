@@ -117,10 +117,6 @@ func sermonDataPreferLive(worshipType string) (sermonTitle, scripture string) {
 // ThumbnailGenerateHandler — POST /api/thumbnail/generate
 // {worshipType: "main_worship", date?: "2026-04-05"}
 func ThumbnailGenerateHandler(w http.ResponseWriter, r *http.Request) {
-	if r.Method == http.MethodOptions {
-		w.WriteHeader(http.StatusOK)
-		return
-	}
 	if r.Method != http.MethodPost {
 		httpx.Error(w, http.StatusMethodNotAllowed, "Method Not Allowed")
 		return
@@ -194,11 +190,6 @@ func ThumbnailGenerateHandler(w http.ResponseWriter, r *http.Request) {
 //	header, main, footer 화면에서 고친 글자
 //	w                    돌려줄 그림 폭 (160 이상, 원래 폭 1280 미만일 때만 줄인다)
 func ThumbnailPreviewHandler(w http.ResponseWriter, r *http.Request) {
-	if r.Method == http.MethodOptions {
-		w.WriteHeader(http.StatusOK)
-		return
-	}
-
 	q := r.URL.Query()
 	worshipType := q.Get("worshipType")
 	dateStr := q.Get("date")
@@ -246,11 +237,6 @@ func ThumbnailPreviewHandler(w http.ResponseWriter, r *http.Request) {
 
 // ThumbnailConfigHandler — GET/POST /api/thumbnail/config
 func ThumbnailConfigHandler(w http.ResponseWriter, r *http.Request) {
-	if r.Method == http.MethodOptions {
-		w.WriteHeader(http.StatusOK)
-		return
-	}
-
 	switch r.Method {
 	case http.MethodGet:
 		cfg, err := thumbnail.LoadConfig()
@@ -449,10 +435,6 @@ func generateThumbnailWithOverrides(worshipType string, date time.Time, headerTe
 // ThumbnailUploadHandler — POST /api/thumbnail/upload (multipart)
 // 배경 이미지를 data/templates/thumbnail/special/ 에 저장하고 상대 경로 반환
 func ThumbnailUploadHandler(w http.ResponseWriter, r *http.Request) {
-	if r.Method == http.MethodOptions {
-		w.WriteHeader(http.StatusOK)
-		return
-	}
 	if r.Method != http.MethodPost {
 		httpx.Error(w, http.StatusMethodNotAllowed, "Method Not Allowed")
 		return
@@ -547,11 +529,6 @@ func ThumbnailUploadHandler(w http.ResponseWriter, r *http.Request) {
 // ThumbnailImageHandler — GET /api/thumbnail/image?path=data/templates/thumbnail/special/easter.png
 // 배경 이미지 서빙 (미리보기용)
 func ThumbnailImageHandler(w http.ResponseWriter, r *http.Request) {
-	if r.Method == http.MethodOptions {
-		w.WriteHeader(http.StatusOK)
-		return
-	}
-
 	relPath := r.URL.Query().Get("path")
 	if relPath == "" {
 		httpx.Error(w, http.StatusBadRequest, "path 파라미터 없음")
@@ -583,11 +560,6 @@ func ThumbnailImageHandler(w http.ResponseWriter, r *http.Request) {
 //	GET /api/thumbnail/builtin?name=xmas[&layout] → 그 배경 그림(JPEG). layout 을 주면 그 틀에 맞춘 장면
 //	GET /api/thumbnail/builtin?for=wed_worship     → 그 예배가 기본으로 쓰는 배경 그림
 func ThumbnailBuiltinHandler(w http.ResponseWriter, r *http.Request) {
-	if r.Method == http.MethodOptions {
-		w.WriteHeader(http.StatusOK)
-		return
-	}
-
 	name := r.URL.Query().Get("name")
 	if worshipType := r.URL.Query().Get("for"); name == "" && worshipType != "" {
 		name = thumbnail.DefaultBuiltinFor(worshipType)
@@ -643,11 +615,6 @@ func GenerateAndUploadThumbnail(worshipType string) {
 // ThumbnailGeneratedListHandler — GET /api/thumbnail/generated
 // 생성된 썸네일 목록 반환: [{filename, date, worshipType, label, url}]
 func ThumbnailGeneratedListHandler(w http.ResponseWriter, r *http.Request) {
-	if r.Method == http.MethodOptions {
-		w.WriteHeader(http.StatusOK)
-		return
-	}
-
 	execPath := path.ExecutePath("easyPreparation")
 	genDir := filepath.Join(execPath, "data", "templates", "thumbnail", "generated")
 
@@ -752,10 +719,6 @@ func ThumbnailGeneratedListHandler(w http.ResponseWriter, r *http.Request) {
 // ThumbnailGeneratedDeleteHandler — DELETE /api/thumbnail/generated?filename=xxx
 // 특정 생성 썸네일 삭제 (DELETE 또는 POST 메서드 허용)
 func ThumbnailGeneratedDeleteHandler(w http.ResponseWriter, r *http.Request) {
-	if r.Method == http.MethodOptions {
-		w.WriteHeader(http.StatusOK)
-		return
-	}
 	if r.Method != http.MethodDelete && r.Method != http.MethodPost {
 		httpx.Error(w, http.StatusMethodNotAllowed, "Method Not Allowed")
 		return
@@ -793,10 +756,6 @@ func ThumbnailGeneratedDeleteHandler(w http.ResponseWriter, r *http.Request) {
 // ThumbnailGeneratedFileHandler — GET /api/thumbnail/generated/file?filename=xxx
 // 생성된 썸네일 파일을 직접 서빙 (캐시 없음)
 func ThumbnailGeneratedFileHandler(w http.ResponseWriter, r *http.Request) {
-	if r.Method == http.MethodOptions {
-		w.WriteHeader(http.StatusOK)
-		return
-	}
 	filename := filepath.Base(r.URL.Query().Get("filename"))
 	if filename == "" || filename == "." || strings.Contains(filename, "..") {
 		httpx.Error(w, http.StatusBadRequest, "잘못된 파일명")

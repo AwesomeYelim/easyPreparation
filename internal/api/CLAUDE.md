@@ -2,7 +2,9 @@
 
 ## server.go
 
-- `StartServer(dataChan, readyCh...)` — 모든 라우트 등록 + `net.Listen` + `srv.Serve`
+- `StartServer(dataChan, readyCh...)` — `registerRoutes` 로 라우트 등록 + `net.Listen` + `srv.Serve`
+- `registerRoutes(mux, dataChan)` — 모든 라우트 등록. 새 라우트는 `middleware.CORS`(또는 `FeatureGate`)로 감싼다. 개발 모드에서는 화면(:3000)이 서버(:8080)를 다른 출처로 부르기 때문이다. 감싸지 않으면 `TestRoutesAnswerPreflight`(`server_test.go`)가 실패하고, 감싸지 않는 것이 맞으면 그 테스트의 `corsExempt` 에 이유와 함께 적는다. 이 테스트는 로컬에서 `go test ./internal/...` 를 돌릴 때만 돈다(CI 는 `internal/handlers` 의 Smoke·Integration 만 돌린다)
+- OPTIONS(preflight)는 미들웨어가 핸들러보다 먼저 답한다. 핸들러 안에서 OPTIONS 를 따로 처리하지 않는다(12-25 에 69곳 정리). 예외는 감싸지 않은 `/display/bulletin-js/` 하나다
 - 포트 충돌 시 `ServerError` 채널로 에러 전달 (panic 아님)
 - `StopServer(ctx)` — graceful shutdown
 - `spaHandler(frontFS)` — 파일 있으면 서빙, 없으면 `index.html` fallback (SPA 라우팅)

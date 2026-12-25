@@ -35,10 +35,6 @@ func logoFilePath() string {
 // OBSConnectHandler — POST /api/obs/connect {ip, port, password}
 // Feature gate 없이 접근 가능 — 연결 설정 저장 + 재연결
 func OBSConnectHandler(w http.ResponseWriter, r *http.Request) {
-	if r.Method == http.MethodOptions {
-		w.WriteHeader(http.StatusOK)
-		return
-	}
 	if r.Method != http.MethodPost {
 		httpx.Error(w, http.StatusMethodNotAllowed, "Method Not Allowed")
 		return
@@ -91,10 +87,6 @@ func OBSConnectHandler(w http.ResponseWriter, r *http.Request) {
 // OBS 를 정상 종료 → WebSocket 서버 설정 활성화 → OBS 다시 실행.
 // OBS 가 닫히지 않으면(방송·녹화 중) 아무것도 바꾸지 않고 에러를 돌려준다.
 func OBSAutoConfigureHandler(w http.ResponseWriter, r *http.Request) {
-	if r.Method == http.MethodOptions {
-		w.WriteHeader(http.StatusOK)
-		return
-	}
 	if r.Method != http.MethodPost {
 		httpx.Error(w, http.StatusMethodNotAllowed, "Method Not Allowed")
 		return
@@ -189,10 +181,6 @@ func InitOBSStreamKeySync() {
 // OBSSyncStreamKeyHandler — POST /api/obs/sync-stream-key
 // YouTube 스트림 키를 즉시 조회해서 OBS에 적용 (수동 동기화 버튼용)
 func OBSSyncStreamKeyHandler(w http.ResponseWriter, r *http.Request) {
-	if r.Method == http.MethodOptions {
-		w.WriteHeader(http.StatusOK)
-		return
-	}
 	if r.Method != http.MethodPost {
 		httpx.Error(w, http.StatusMethodNotAllowed, "Method Not Allowed")
 		return
@@ -219,10 +207,6 @@ func OBSSyncStreamKeyHandler(w http.ResponseWriter, r *http.Request) {
 
 // OBSStatusHandler — GET /api/obs/status (feature gate 없음)
 func OBSStatusHandler(w http.ResponseWriter, r *http.Request) {
-	if r.Method == http.MethodOptions {
-		w.WriteHeader(http.StatusOK)
-		return
-	}
 	w.Header().Set("Content-Type", "application/json")
 	m := obs.Get()
 	if m == nil {
@@ -238,10 +222,6 @@ func OBSStatusHandler(w http.ResponseWriter, r *http.Request) {
 
 // OBSScenesHandler — GET /api/obs/scenes
 func OBSScenesHandler(w http.ResponseWriter, r *http.Request) {
-	if r.Method == http.MethodOptions {
-		w.WriteHeader(http.StatusOK)
-		return
-	}
 	if r.Method != http.MethodGet {
 		httpx.Error(w, http.StatusMethodNotAllowed, "Method Not Allowed")
 		return
@@ -273,10 +253,6 @@ func OBSScenesHandler(w http.ResponseWriter, r *http.Request) {
 // POST body: {"title":"찬송","scene":"camera"} — scene 매핑 업데이트
 // POST body: {"title":"찬송","preset":1}       — preset 매핑 업데이트 (preset<=0 이면 삭제)
 func OBSSceneMappingHandler(w http.ResponseWriter, r *http.Request) {
-	if r.Method == http.MethodOptions {
-		w.WriteHeader(http.StatusOK)
-		return
-	}
 	w.Header().Set("Content-Type", "application/json")
 
 	m := obs.Get()
@@ -333,10 +309,6 @@ func OBSSceneMappingHandler(w http.ResponseWriter, r *http.Request) {
 
 // OBSSourcesHandler — GET /api/obs/sources?scene=xxx
 func OBSSourcesHandler(w http.ResponseWriter, r *http.Request) {
-	if r.Method == http.MethodOptions {
-		w.WriteHeader(http.StatusOK)
-		return
-	}
 	if r.Method != http.MethodGet {
 		httpx.Error(w, http.StatusMethodNotAllowed, "Method Not Allowed")
 		return
@@ -386,10 +358,6 @@ func writeLogoIndex(idx int) error {
 
 // OBSLogoUploadHandler — POST /api/obs/logo/upload (multipart: image)
 func OBSLogoUploadHandler(w http.ResponseWriter, r *http.Request) {
-	if r.Method == http.MethodOptions {
-		w.WriteHeader(http.StatusOK)
-		return
-	}
 	if r.Method != http.MethodPost {
 		httpx.Error(w, http.StatusMethodNotAllowed, "Method Not Allowed")
 		return
@@ -468,10 +436,6 @@ func OBSLogoUploadHandler(w http.ResponseWriter, r *http.Request) {
 // OBSLogoHistoryHandler — GET /api/obs/logo/history
 // logo_1.png ~ logo_3.png 중 존재하는 파일을 mtime 기준 내림차순으로 반환한다.
 func OBSLogoHistoryHandler(w http.ResponseWriter, r *http.Request) {
-	if r.Method == http.MethodOptions {
-		w.WriteHeader(http.StatusOK)
-		return
-	}
 	w.Header().Set("Content-Type", "application/json")
 
 	dir := logoDir()
@@ -505,11 +469,6 @@ func OBSLogoHistoryHandler(w http.ResponseWriter, r *http.Request) {
 // OBSLogoImageHandler — GET /api/obs/logo/image?name=logo_N.png
 // logo_1.png / logo_2.png / logo_3.png 만 허용. path traversal 방지.
 func OBSLogoImageHandler(w http.ResponseWriter, r *http.Request) {
-	if r.Method == http.MethodOptions {
-		w.WriteHeader(http.StatusOK)
-		return
-	}
-
 	name := filepath.Base(r.URL.Query().Get("name"))
 	allowed := map[string]bool{
 		"logo_1.png": true,
@@ -527,10 +486,6 @@ func OBSLogoImageHandler(w http.ResponseWriter, r *http.Request) {
 
 // OBSLogoApplyHandler — POST /api/obs/logo/apply {scene, position, scale, x, y}
 func OBSLogoApplyHandler(w http.ResponseWriter, r *http.Request) {
-	if r.Method == http.MethodOptions {
-		w.WriteHeader(http.StatusOK)
-		return
-	}
 	if r.Method != http.MethodPost {
 		httpx.Error(w, http.StatusMethodNotAllowed, "Method Not Allowed")
 		return
@@ -619,10 +574,6 @@ func OBSLogoApplyHandler(w http.ResponseWriter, r *http.Request) {
 
 // OBSCameraDevicesHandler — GET /api/obs/camera/devices
 func OBSCameraDevicesHandler(w http.ResponseWriter, r *http.Request) {
-	if r.Method == http.MethodOptions {
-		w.WriteHeader(http.StatusOK)
-		return
-	}
 	if r.Method != http.MethodGet {
 		httpx.Error(w, http.StatusMethodNotAllowed, "Method Not Allowed")
 		return
@@ -643,10 +594,6 @@ func OBSCameraDevicesHandler(w http.ResponseWriter, r *http.Request) {
 
 // OBSSourceToggleHandler — POST /api/obs/sources/toggle {scene, sceneItemId, enabled}
 func OBSSourceToggleHandler(w http.ResponseWriter, r *http.Request) {
-	if r.Method == http.MethodOptions {
-		w.WriteHeader(http.StatusOK)
-		return
-	}
 	if r.Method != http.MethodPost {
 		httpx.Error(w, http.StatusMethodNotAllowed, "Method Not Allowed")
 		return
@@ -680,10 +627,6 @@ func OBSSourceToggleHandler(w http.ResponseWriter, r *http.Request) {
 // displayScene에 EP_Display 브라우저 소스를 자동 생성합니다.
 // 기존 EP_Display가 있으면 먼저 제거 후 재생성합니다.
 func OBSSetupDisplayHandler(w http.ResponseWriter, r *http.Request) {
-	if r.Method == http.MethodOptions {
-		w.WriteHeader(http.StatusOK)
-		return
-	}
 	if r.Method != http.MethodPost {
 		httpx.Error(w, http.StatusMethodNotAllowed, "Method Not Allowed")
 		return
@@ -734,10 +677,6 @@ func OBSSetupDisplayHandler(w http.ResponseWriter, r *http.Request) {
 
 // OBSSourceRemoveHandler — POST /api/obs/sources/remove {inputName}
 func OBSSourceRemoveHandler(w http.ResponseWriter, r *http.Request) {
-	if r.Method == http.MethodOptions {
-		w.WriteHeader(http.StatusOK)
-		return
-	}
 	if r.Method != http.MethodPost {
 		httpx.Error(w, http.StatusMethodNotAllowed, "Method Not Allowed")
 		return
@@ -768,10 +707,6 @@ func OBSSourceRemoveHandler(w http.ResponseWriter, r *http.Request) {
 // OBSSetupInitialHandler — POST /api/obs/setup-initial
 // camera/monitor 씬 자동 생성 + 카메라·모니터캡처·EP_Display 소스 자동 추가
 func OBSSetupInitialHandler(w http.ResponseWriter, r *http.Request) {
-	if r.Method == http.MethodOptions {
-		w.WriteHeader(http.StatusOK)
-		return
-	}
 	if r.Method != http.MethodPost {
 		httpx.Error(w, http.StatusMethodNotAllowed, "Method Not Allowed")
 		return

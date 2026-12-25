@@ -130,11 +130,6 @@ var bulletinTemplateFiles = map[string]string{
 
 // BulletinPrintHandler — GET /display/bulletin-print?type=X&template=N
 func BulletinPrintHandler(w http.ResponseWriter, r *http.Request) {
-	if r.Method == http.MethodOptions {
-		w.WriteHeader(http.StatusOK)
-		return
-	}
-
 	worshipType := r.URL.Query().Get("type")
 	if !validWorshipTypes[worshipType] {
 		httpx.Error(w, http.StatusBadRequest, "Invalid worship type")
@@ -167,10 +162,6 @@ func BulletinPrintHandler(w http.ResponseWriter, r *http.Request) {
 
 // BulletinTemplateFileHandler — GET /display/bulletin-template/{file}
 func BulletinTemplateFileHandler(w http.ResponseWriter, r *http.Request) {
-	if r.Method == http.MethodOptions {
-		w.WriteHeader(http.StatusOK)
-		return
-	}
 	fileName := filepath.Base(strings.TrimPrefix(r.URL.Path, "/display/bulletin-template/"))
 	data, err := templates.FS.ReadFile(fileName)
 	if err != nil {
@@ -186,10 +177,6 @@ func BulletinTemplateFileHandler(w http.ResponseWriter, r *http.Request) {
 
 // BulletinDataHandler — GET /api/bulletin-data?type=X
 func BulletinDataHandler(w http.ResponseWriter, r *http.Request) {
-	if r.Method == http.MethodOptions {
-		w.WriteHeader(http.StatusOK)
-		return
-	}
 	if r.Method != http.MethodGet {
 		httpx.Error(w, http.StatusMethodNotAllowed, "Method Not Allowed")
 		return
@@ -214,10 +201,6 @@ func BulletinDataHandler(w http.ResponseWriter, r *http.Request) {
 // Desktop 모드: OS 시스템 브라우저로 미리보기 열기 (Wails WebView window.open 차단 우회)
 // 브라우저 모드: 403 반환 → 클라이언트가 window.open fallback
 func BulletinPreviewHandler(w http.ResponseWriter, r *http.Request) {
-	if r.Method == http.MethodOptions {
-		w.WriteHeader(http.StatusOK)
-		return
-	}
 	if desktopDownloadDir == "" {
 		httpx.Error(w, http.StatusForbidden, "not desktop mode")
 		return
@@ -259,10 +242,6 @@ func BulletinJsFileHandler(w http.ResponseWriter, r *http.Request) {
 // Desktop 모드 전용: PDF를 desktopDownloadDir에 저장 + 폴더 열기
 // 데스크탑 모드가 아닐 때 403 반환 (클라이언트 fallback 신호)
 func BulletinPdfSaveHandler(w http.ResponseWriter, r *http.Request) {
-	if r.Method == http.MethodOptions {
-		w.WriteHeader(http.StatusOK)
-		return
-	}
 	if desktopDownloadDir == "" {
 		httpx.Error(w, http.StatusForbidden, "not desktop mode")
 		return
@@ -301,10 +280,6 @@ func BulletinPdfSaveHandler(w http.ResponseWriter, r *http.Request) {
 
 // BulletinPdfHandler — GET /api/bulletin-pdf?type=X&template=N
 func BulletinPdfHandler(w http.ResponseWriter, r *http.Request) {
-	if r.Method == http.MethodOptions {
-		w.WriteHeader(http.StatusOK)
-		return
-	}
 	if r.Method != http.MethodGet {
 		httpx.Error(w, http.StatusMethodNotAllowed, "Method Not Allowed")
 		return
@@ -418,10 +393,6 @@ func generateBulletinPDF(worshipType, templateNum string) ([]byte, error) {
 // BulletinCoverHandler — GET/POST /api/bulletin-cover
 // 주보 템플릿 커버에 사용되는 주간 표지 이미지 (매주 교체 가능)
 func BulletinCoverHandler(w http.ResponseWriter, r *http.Request) {
-	if r.Method == http.MethodOptions {
-		w.WriteHeader(http.StatusOK)
-		return
-	}
 	switch r.Method {
 	case http.MethodGet:
 		p := findBulletinCoverPath()
@@ -494,10 +465,6 @@ func findBulletinCoverPath() string {
 
 // ChurchInfoHandler — GET/PUT /api/church-info
 func ChurchInfoHandler(w http.ResponseWriter, r *http.Request) {
-	if r.Method == http.MethodOptions {
-		w.WriteHeader(http.StatusOK)
-		return
-	}
 	switch r.Method {
 	case http.MethodGet:
 		ci := loadChurchInfo()
@@ -854,10 +821,6 @@ func bulletinExtractFirstVerse(contents string) string {
 
 // BulletinThemeHandler — GET/PUT /api/bulletin-theme
 func BulletinThemeHandler(w http.ResponseWriter, r *http.Request) {
-	if r.Method == http.MethodOptions {
-		w.WriteHeader(http.StatusOK)
-		return
-	}
 	switch r.Method {
 	case http.MethodGet:
 		w.Header().Set("Content-Type", "application/json")

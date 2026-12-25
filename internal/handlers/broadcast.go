@@ -47,10 +47,6 @@ func prepareYouTubeBroadcast(worshipType, title, description string, waitThumbna
 // YouTubeSetupOBSHandler — POST /api/youtube/setup-obs
 // YouTube 방송 생성 + 썸네일 업로드 + OBS 스트림 키 설정. 송출 시작은 하지 않는다(사용자가 OBS 에서 시작).
 func YouTubeSetupOBSHandler(w http.ResponseWriter, r *http.Request) {
-	if r.Method == http.MethodOptions {
-		w.WriteHeader(http.StatusOK)
-		return
-	}
 	if r.Method != http.MethodPost {
 		httpx.Error(w, http.StatusMethodNotAllowed, "Method Not Allowed")
 		return

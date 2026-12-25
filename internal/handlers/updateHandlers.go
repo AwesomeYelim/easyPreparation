@@ -12,10 +12,6 @@ import (
 // UpdateCheckHandler — GET /api/update/check
 // GitHub Releases API로 최신 버전을 확인하고 현재 버전과 비교합니다.
 func UpdateCheckHandler(w http.ResponseWriter, r *http.Request) {
-	if r.Method == http.MethodOptions {
-		w.WriteHeader(http.StatusOK)
-		return
-	}
 	if r.Method != http.MethodGet {
 		httpx.Error(w, http.StatusMethodNotAllowed, "Method Not Allowed")
 		return
@@ -50,10 +46,6 @@ func UpdateCheckHandler(w http.ResponseWriter, r *http.Request) {
 // UpdateStatusHandler — GET /api/update/status
 // 현재 업데이트 상태(다운로드 진행률 등)를 반환합니다.
 func UpdateStatusHandler(w http.ResponseWriter, r *http.Request) {
-	if r.Method == http.MethodOptions {
-		w.WriteHeader(http.StatusOK)
-		return
-	}
 	if r.Method != http.MethodGet {
 		httpx.Error(w, http.StatusMethodNotAllowed, "Method Not Allowed")
 		return
@@ -66,10 +58,6 @@ func UpdateStatusHandler(w http.ResponseWriter, r *http.Request) {
 // UpdateDownloadHandler — POST /api/update/download
 // GitHub Releases에서 현재 플랫폼 바이너리를 비동기 다운로드합니다.
 func UpdateDownloadHandler(w http.ResponseWriter, r *http.Request) {
-	if r.Method == http.MethodOptions {
-		w.WriteHeader(http.StatusOK)
-		return
-	}
 	if r.Method != http.MethodPost {
 		httpx.Error(w, http.StatusMethodNotAllowed, "Method Not Allowed")
 		return
@@ -114,10 +102,6 @@ func UpdateDownloadHandler(w http.ResponseWriter, r *http.Request) {
 // 다운로드된 바이너리로 현재 실행 파일을 교체합니다.
 // 성공 시 재시작이 필요합니다 (restartRequired: true).
 func UpdateApplyHandler(w http.ResponseWriter, r *http.Request) {
-	if r.Method == http.MethodOptions {
-		w.WriteHeader(http.StatusOK)
-		return
-	}
 	if r.Method != http.MethodPost {
 		httpx.Error(w, http.StatusMethodNotAllowed, "Method Not Allowed")
 		return
@@ -142,10 +126,6 @@ func UpdateApplyHandler(w http.ResponseWriter, r *http.Request) {
 // UpdateCancelHandler — POST /api/update/cancel
 // 진행 중인 다운로드를 취소합니다.
 func UpdateCancelHandler(w http.ResponseWriter, r *http.Request) {
-	if r.Method == http.MethodOptions {
-		w.WriteHeader(http.StatusOK)
-		return
-	}
 	if r.Method != http.MethodPost {
 		httpx.Error(w, http.StatusMethodNotAllowed, "Method Not Allowed")
 		return

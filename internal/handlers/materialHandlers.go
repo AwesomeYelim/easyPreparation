@@ -45,10 +45,6 @@ func saveMaterialFile(fh *multipart.FileHeader, dstPath string) error {
 // 이미지(PNG/JPG)를 저장하고 Display 가 읽을 주소 목록을 돌려준다.
 // PDF 는 화면(브라우저)에서 쪽마다 이미지로 바꿔 올린다 — 서버는 이미지만 받는다.
 func MaterialUploadHandler(w http.ResponseWriter, r *http.Request) {
-	if r.Method == http.MethodOptions {
-		w.WriteHeader(http.StatusOK)
-		return
-	}
 	if r.Method != http.MethodPost {
 		httpx.Error(w, http.StatusMethodNotAllowed, "Method Not Allowed")
 		return

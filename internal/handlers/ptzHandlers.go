@@ -14,10 +14,6 @@ import (
 
 // PTZConfigHandler — GET/POST /api/ptz/config
 func PTZConfigHandler(w http.ResponseWriter, r *http.Request) {
-	if r.Method == http.MethodOptions {
-		w.WriteHeader(http.StatusOK)
-		return
-	}
 	w.Header().Set("Content-Type", "application/json")
 	switch r.Method {
 	case http.MethodGet:
@@ -47,10 +43,6 @@ func PTZConfigHandler(w http.ResponseWriter, r *http.Request) {
 
 // PTZGotoHandler — POST /api/ptz/goto  body: {"preset": 1}
 func PTZGotoHandler(w http.ResponseWriter, r *http.Request) {
-	if r.Method == http.MethodOptions {
-		w.WriteHeader(http.StatusOK)
-		return
-	}
 	var body struct {
 		Preset int `json:"preset"`
 	}
@@ -113,10 +105,6 @@ func PTZStreamProxyHandler(w http.ResponseWriter, r *http.Request) {
 
 // PTZPresetsHandler — GET /api/ptz/presets — 카메라에 저장된 프리셋 목록 조회
 func PTZPresetsHandler(w http.ResponseWriter, r *http.Request) {
-	if r.Method == http.MethodOptions {
-		w.WriteHeader(http.StatusOK)
-		return
-	}
 	w.Header().Set("Content-Type", "application/json")
 
 	presets, err := ptz.GetPresets()
@@ -135,10 +123,6 @@ func PTZPresetsHandler(w http.ResponseWriter, r *http.Request) {
 
 // PTZPingHandler — GET /api/ptz/ping — 카메라 연결 상태 확인
 func PTZPingHandler(w http.ResponseWriter, r *http.Request) {
-	if r.Method == http.MethodOptions {
-		w.WriteHeader(http.StatusOK)
-		return
-	}
 	w.Header().Set("Content-Type", "application/json")
 
 	latency, err := ptz.Ping()
@@ -158,10 +142,6 @@ func PTZPingHandler(w http.ResponseWriter, r *http.Request) {
 // PTZSourceToggleHandler — POST /api/ptz/source  body: {"mode": "camera"|"slides"}
 // OBS 씬을 카메라 씬 또는 모니터(display) 씬으로 수동 전환
 func PTZSourceToggleHandler(w http.ResponseWriter, r *http.Request) {
-	if r.Method == http.MethodOptions {
-		w.WriteHeader(http.StatusOK)
-		return
-	}
 	var body struct {
 		Mode string `json:"mode"` // "camera" | "slides"
 	}

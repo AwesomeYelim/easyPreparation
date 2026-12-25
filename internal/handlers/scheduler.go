@@ -411,11 +411,6 @@ func executeSchedule(entry ScheduleEntry) {
 
 // ScheduleHandler — GET: 스케줄 조회, POST: 스케줄 수정
 func ScheduleHandler(w http.ResponseWriter, r *http.Request) {
-	if r.Method == http.MethodOptions {
-		w.WriteHeader(http.StatusOK)
-		return
-	}
-
 	switch r.Method {
 	case http.MethodGet:
 		scheduleMu.RLock()
@@ -446,10 +441,6 @@ func ScheduleHandler(w http.ResponseWriter, r *http.Request) {
 // {action: "countdown", worshipType: "main_worship"} — 10초 카운트다운 테스트
 // {action: "trigger", worshipType: "main_worship"}   — 즉시 실행 테스트
 func ScheduleTestHandler(w http.ResponseWriter, r *http.Request) {
-	if r.Method == http.MethodOptions {
-		w.WriteHeader(http.StatusOK)
-		return
-	}
 	if r.Method != http.MethodPost {
 		httpx.Error(w, http.StatusMethodNotAllowed, "Method Not Allowed")
 		return
@@ -535,10 +526,6 @@ func waitForOBSStreaming(obsM interface{ GetStreamStatus() obs.StreamStatus }, m
 
 // StreamControlHandler — POST: 스트리밍 수동 제어 {action: "start"|"stop"|"status"}
 func StreamControlHandler(w http.ResponseWriter, r *http.Request) {
-	if r.Method == http.MethodOptions {
-		w.WriteHeader(http.StatusOK)
-		return
-	}
 	if r.Method != http.MethodPost {
 		httpx.Error(w, http.StatusMethodNotAllowed, "Method Not Allowed")
 		return
