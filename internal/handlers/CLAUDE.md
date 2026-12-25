@@ -90,6 +90,7 @@
 
 - 한 장을 그리는 값은 `newThumbnailJob` 한 곳에서 모은다 — 수동 생성·방송 시작 자동 생성·미리보기(`/api/thumbnail/preview`)가 같은 값을 쓴다
 - 틀은 설정의 `layout`(`EffectiveLayout`: 없으면 틀 1). 틀 1·2·3 은 `thumbnail.GenerateLayout`, "직접 꾸미기"(`classic`)는 `thumbnail.Generate` 가 그린다. 새 틀이 그리지 못하면 `Generate` 로 다시 그린다(방송 시작 때 썸네일이 빠지지 않게)
+- 틀 1·2·3 은 글자가 로고에 닿거나 로고를 피하느라 "…" 으로 잘리면, 글자 전체를 로고 옆 빈 자리로 옮겨 다시 그린다(`layoutInput.column`, 12-25). 깨지면 `TestLayoutTextClearsLogo` 가 잡는다
 - `thumbnail.Generate` 는 틀을 모른다(`cmd/upload/regen_thumbnail.go` 가 직접 부른다). 이 그림이 바뀌면 `TestGenerateClassicUnchanged` 가 잡는다
 - 배경 값은 올린 파일 경로이거나 `builtin:<이름>`(기본 제공 배경 — `internal/thumbnail/backgrounds` 를 embed 로 읽는다. `data/` 로 풀지 않는다). 비었거나 파일이 없으면 예배별 기본 제공 배경(`DefaultBuiltinFor`)
 

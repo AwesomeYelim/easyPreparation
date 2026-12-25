@@ -141,6 +141,92 @@ func TestLayoutChurchNameAndLogo(t *testing.T) {
 	}
 }
 
+// TestLayoutTextClearsLogo — 로고가 어느 모서리에 어떤 크기·모양으로 와도 글자가 로고 밑으로 들어가거나 그림 끝에서 잘리지 않는다.
+// 단색 배경에 투명한 로고를 두고 그려서, 로고 자리와 그림 끝에 밝은 픽셀(글자)이 있는지 본다
+func TestLayoutTextClearsLogo(t *testing.T) {
+	const w, h = 320, 180
+	long := "하나님의 나라와 그의 의를 먼저 구하는 삶으로 부르시는 주님의 음성을 듣는 사람들"
+	texts := []struct{ label, title string }{
+		{"주일예배", "은혜 위에 은혜"},
+		{"주일예배", long},
+		{"창립 오십 주년 기념 감사 예배와 임직식", "은혜 위에 은혜"},
+	}
+	dir := t.TempDir()
+	logos := map[string]image.Point{"square": {300, 300}, "wide": {450, 150}, "tall": {200, 400}}
+	for name, size := range logos {
+		writeTestPNG(t, filepath.Join(dir, name+".png"), image.NewNRGBA(image.Rect(0, 0, size.X, size.Y)))
+	}
+	check := func(t *testing.T, layout, name, position string, percent float64, label, title string) {
+		cfg := sampleLayoutConfig(layout)
+		cfg.Background, cfg.Width, cfg.Height = nil, w, h
+		cfg.Label, cfg.SermonTitle = label, title
+		cfg.LogoPath, cfg.LogoPosition, cfg.LogoSizePercent = filepath.Join(dir, name+".png"), position, percent
+		img, err := RenderLayout(cfg)
+		if err != nil {
+			t.Fatal(err)
+		}
+		_, logoRect, err := placeLogo(GenerateConfig{
+			LogoPath: cfg.LogoPath, LogoPosition: position, LogoSizePercent: percent, Width: w, Height: h,
+		}, layoutLogoPadding*w/1280)
+		if err != nil {
+			t.Fatal(err)
+		}
+		inLogo, atEdge := 0, 0
+		for y := 0; y < h; y++ {
+			for x := 0; x < w; x++ {
+				if c := img.RGBAAt(x, y); c.R < 150 && c.G < 150 && c.B < 150 {
+					continue
+				}
+				if image.Pt(x, y).In(logoRect) {
+					inLogo++
+				}
+				if y < 3 || y >= h-3 {
+					atEdge++
+				}
+			}
+		}
+		if inLogo > 0 || atEdge > 0 {
+			t.Errorf("%s logo %s %v%%, %q / %q: %d px under the logo, %d px at the top or bottom edge",
+				name, position, percent, label, title, inLogo, atEdge)
+		}
+	}
+	for _, layout := range newLayouts {
+		t.Run(layout, func(t *testing.T) {
+			t.Parallel()
+			for name := range logos {
+				for _, position := range []string{"top-left", "top-right", "bottom-left", "bottom-right"} {
+					for _, percent := range []float64{18, 30} {
+						for _, text := range texts {
+							check(t, layout, name, position, percent, text.label, text.title)
+						}
+					}
+				}
+			}
+		})
+	}
+}
+
+// TestLayoutStaysPutWhenLogoIsClear — 글자가 로고에 닿지 않으면 로고가 없을 때와 같은 자리에 그린다
+func TestLayoutStaysPutWhenLogoIsClear(t *testing.T) {
+	logo := filepath.Join(t.TempDir(), "logo.png")
+	writeTestPNG(t, logo, image.NewNRGBA(image.Rect(0, 0, 300, 300)))
+	for _, layout := range newLayouts {
+		cfg := sampleLayoutConfig(layout)
+		want, err := RenderLayout(cfg)
+		if err != nil {
+			t.Fatal(err)
+		}
+		cfg.LogoPath, cfg.LogoPosition, cfg.LogoSizePercent = logo, "bottom-right", 8
+		got, err := RenderLayout(cfg)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !bytes.Equal(got.Pix, want.Pix) {
+			t.Errorf("%s: a small logo away from the text moved the text", layout)
+		}
+	}
+}
+
 // TestLayoutTitleIsLargest — 어느 틀이든 말씀 제목이 예배 이름보다 크게 그려진다.
 // 같은 글자를 한 번은 예배 이름 칸에, 한 번은 말씀 제목 칸에 넣어 바뀐 넓이를 비교한다
 func TestLayoutTitleIsLargest(t *testing.T) {

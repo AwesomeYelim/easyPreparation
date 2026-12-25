@@ -54,6 +54,8 @@ type painter struct {
 	s                            float64
 	semi, heavy, serif, fallback *truetype.Font
 	open                         []font.Face
+	marks                        []box // 그린 글자·도형의 자리 (로고에 닿는지 보는 데 쓴다)
+	cramped                      bool  // 로고를 피하느라 폭이 줄어 글이 "…" 으로 잘렸다
 }
 
 func newPainter(dst *image.RGBA) (*painter, error) {
@@ -241,7 +243,30 @@ func (p *painter) greedy(m *mface, words []string, trackEm, maxW float64) []stri
 }
 
 func (p *painter) text(r run, c color.NRGBA) {
+	p.marks = append(p.marks, p.runBox(r))
 	p.drawRun(p.dst, r, image.NewUniform(c), 0)
+}
+
+func (p *painter) runBox(r run) box {
+	return box{r.x, r.base - r.m.asc, r.x + p.inkWidth(r.m, r.text, r.trackEm), r.base + r.m.desc}
+}
+
+// cornerText — 모서리에 두는 교회 이름. r.base 에는 글자 위쪽을 넣는다. 로고에 닿으면 그리지 않는다
+func (p *painter) cornerText(r run, logo box) {
+	r.base += r.m.asc
+	if !p.runBox(r).near(logo) {
+		p.text(r, fade(white, 0.88))
+	}
+}
+
+// touches — 그린 것 중에 로고에 닿거나 화면 위아래 끝에 붙은 것이 있는가
+func (p *painter) touches(logo box) bool {
+	for _, b := range p.marks {
+		if b.near(logo) || b.y0 < 20 || b.y1 > 720-20 {
+			return true
+		}
+	}
+	return false
 }
 
 func (p *painter) drawRun(dst draw.Image, r run, src image.Image, dy float64) {
@@ -354,6 +379,7 @@ func (p *painter) blend(x, y int, c color.NRGBA, cov float64) {
 
 // roundRect — 모서리가 둥근 사각형(설계 단위). lineW 가 0 이면 채우고, 0 보다 크면 그 두께의 테두리만 그린다
 func (p *painter) roundRect(x, y, w, h, r, lineW float64, c color.NRGBA) {
+	p.marks = append(p.marks, box{x, y, x + w, y + h})
 	s := p.s
 	x, y, w, h, r, lineW = x*s, y*s, w*s, h*s, r*s, lineW*s
 	r = math.Min(r, math.Min(w, h)/2)

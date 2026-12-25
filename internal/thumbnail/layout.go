@@ -51,6 +51,19 @@ type layoutInput struct {
 	church, label, date, title, scripture string
 	accent                                color.NRGBA
 	logo                                  box
+	beside                                bool // 글자가 로고에 닿아서 로고 옆에 남은 자리에 다시 그리는 중
+}
+
+// column — 글자를 놓을 가로 자리(왼쪽 끝, 오른쪽 끝). 보통은 틀이 정한 x0~x1 이고,
+// 로고에 닿아 다시 그릴 때는 로고 옆에 남은 자리다(margin 은 화면 끝에서 띄우는 거리)
+func (in layoutInput) column(x0, x1, margin float64) (float64, float64) {
+	switch {
+	case !in.beside:
+		return x0, x1
+	case in.logo.x0+in.logo.x1 < 1280:
+		return in.logo.x1 + 24, 1280 - margin
+	}
+	return margin, in.logo.x0 - 24
 }
 
 // box — 설계 단위(1280×720 기준) 사각형. 비어 있으면 없는 것이다
@@ -58,8 +71,10 @@ type box struct{ x0, y0, x1, y1 float64 }
 
 func (b box) empty() bool { return b.x1 <= b.x0 || b.y1 <= b.y0 }
 
-// churchCorner — 틀이 교회 이름을 두는 모서리. 로고가 같은 모서리에 오면 교회 이름을 그리지 않는다
-var churchCorner = map[string]string{LayoutCenter: "top-left", LayoutLeft: "top-right"}
+// near — 로고에 닿는가 (둘레 12 안쪽까지 닿은 것으로 본다)
+func (b box) near(logo box) bool {
+	return !logo.empty() && b.x0 < logo.x1+12 && b.x1 > logo.x0-12 && b.y0 < logo.y1+12 && b.y1 > logo.y0-12
+}
 
 // 새 틀에서 로고를 모서리에서 띄우는 거리(1280 기준). 틀 3 의 테두리(30) 안쪽에 들어오게 한다
 const layoutLogoPadding = 44
@@ -119,24 +134,28 @@ func RenderLayout(cfg LayoutConfig) (canvas *image.RGBA, err error) {
 		scripture: oneLine(cfg.Scripture),
 		accent:    accentFor(cfg.Builtin),
 	}
-	if logo != nil {
-		in.logo = box{float64(logoRect.Min.X) / p.s, float64(logoRect.Min.Y) / p.s, float64(logoRect.Max.X) / p.s, float64(logoRect.Max.Y) / p.s}
-		if corner, ok := churchCorner[cfg.Layout]; ok && cfg.LogoPosition == corner {
-			in.church = ""
-		}
-	}
+	drawText := p.layoutCenter
 	switch cfg.Layout {
 	case LayoutLeft:
-		p.layoutLeft(in)
+		drawText = p.layoutLeft
 	case LayoutCard:
-		p.layoutCard(in)
-	default:
-		p.layoutCenter(in)
+		drawText = p.layoutCard
+	}
+	if logo == nil {
+		drawText(in)
+		return canvas, nil
 	}
 
-	if logo != nil {
-		draw.Draw(canvas, logoRect, logo, image.Point{}, draw.Over)
+	in.logo = box{float64(logoRect.Min.X) / p.s, float64(logoRect.Min.Y) / p.s, float64(logoRect.Max.X) / p.s, float64(logoRect.Max.Y) / p.s}
+	plain := append([]uint8(nil), canvas.Pix...)
+	drawText(in)
+	if p.cramped || p.touches(in.logo) {
+		// 글자가 로고나 화면 위아래 끝에 닿거나, 로고를 피하느라 잘렸으면 지우고 로고 옆에 남은 자리에 다시 그린다
+		copy(canvas.Pix, plain)
+		in.beside = true
+		drawText(in)
 	}
+	draw.Draw(canvas, logoRect, logo, image.Point{}, draw.Over)
 	return canvas, nil
 }
 
@@ -169,34 +188,35 @@ var white = color.NRGBA{255, 255, 255, 255}
 
 // ── 틀 1: 가운데 정렬 + 아래 정보 띠 ──
 func (p *painter) layoutCenter(in layoutInput) {
-	p.darken(func(u, v float64) float64 { return both(scrimCenter(u, v), vignette(u, v)) })
+	x0, x1 := in.column(110, 1170, 64)
+	cx, colW := (x0+x1)/2, x1-x0
+	p.darken(func(u, v float64) float64 { return both(scrimCenter(u-(cx-640)/1280, v), vignette(u, v)) })
 
 	if in.church != "" {
-		m := p.face(p.semi, 26)
-		p.text(run{m, in.church, 64, 50 + m.asc, 0.32}, fade(white, 0.88))
+		p.cornerText(run{p.face(p.semi, 26), in.church, 64, 50, 0.32}, in.logo)
 	}
 
 	// 예배 이름 — 테두리만 있는 알약
 	if in.label != "" {
-		m, label := p.fitOne(p.semi, in.label, 39, 24, 0.16, 900)
+		m, label := p.fitOne(p.semi, in.label, 39, 24, 0.16, math.Min(900, colW-100))
 		tw := p.inkWidth(m, label, 0.16)
 		w := tw + 2*0.16*m.size + 80 + 5
 		h := m.asc + m.desc + 23 + 5
-		x, y := 640-w/2, 122.0
+		x, y := cx-w/2, 122.0
 		p.roundRect(x, y, w, h, h/2, 0, color.NRGBA{0, 0, 0, 46})
 		p.roundRect(x, y, w, h, h/2, 2.5, in.accent)
-		p.text(run{m, label, 640 - tw/2, y + 2.5 + 11 + m.asc, 0.16}, in.accent)
+		p.text(run{m, label, cx - tw/2, y + 2.5 + 11 + m.asc, 0.16}, in.accent)
 	}
 
 	// 말씀 제목 — 두 줄 이상이면 첫 줄을 강조색으로
 	if in.title != "" {
-		m, lines := p.fitTitle(p.heavy, in.title, 124, 70, -0.012, 1060, 2, 3, true)
+		m, lines := p.fitTitle(p.heavy, in.title, 124, 70, -0.012, colW, 2, 3, true)
 		lh := 1.14 * m.size
 		top := 360 - 0.52*lh*float64(len(lines))
 		runs := make([]run, len(lines))
 		for i, line := range lines {
 			w := p.inkWidth(m, line, -0.012)
-			runs[i] = run{m, line, 640 - w/2, top + float64(i)*lh + (lh-(m.asc+m.desc))/2 + m.asc, -0.012}
+			runs[i] = run{m, line, cx - w/2, top + float64(i)*lh + (lh-(m.asc+m.desc))/2 + m.asc, -0.012}
 		}
 		p.shadow(runs, 6, 30, 0.5)
 		for i, r := range runs {
@@ -218,7 +238,9 @@ func (p *painter) layoutCenter(in layoutInput) {
 	if len(parts) > 0 {
 		const gap = 28.0
 		maxW := 1280.0 - 2*64
-		if lg := in.logo; !lg.empty() && lg.y1 > 560 && lg.y0 < 660 {
+		if in.beside {
+			maxW = colW
+		} else if lg := in.logo; !lg.empty() && lg.y1 > 560 && lg.y0 < 660 {
 			// 로고가 띠 옆(아래 모서리)에 있으면 띠가 닿지 않게 폭을 줄인다
 			half := lg.x0 - 24 - 640
 			if lg.x0 < 640 {
@@ -244,11 +266,12 @@ func (p *painter) layoutCenter(in layoutInput) {
 		}
 		if over := barW(m) - maxW; over > 0 {
 			// 가장 작은 글자로도 넘치면 본문(첫 칸)을 줄인다
+			p.cramped = maxW < 1280-2*64
 			parts[0] = p.ellipsize(m, parts[0], 0, p.inkWidth(m, parts[0], 0)-over)
 		}
 		w := barW(m)
 		h := m.asc + m.desc + 27 + 4
-		x, y := 640-w/2, 720-70-h
+		x, y := cx-w/2, 720-70-h
 		p.roundRect(x, y, w, h, 14, 0, color.NRGBA{0, 0, 0, 66})
 		p.roundRect(x, y, w, h, 14, 2, fade(white, 0.6))
 		cx := x + 2 + 42
@@ -265,15 +288,16 @@ func (p *painter) layoutCenter(in layoutInput) {
 
 // ── 틀 2: 왼쪽 정렬 + 큰 제목 ──
 func (p *painter) layoutLeft(in layoutInput) {
-	p.darken(func(u, v float64) float64 { return both(scrimLeft(u), vignette(u, v)) })
+	left, right := in.column(92, 912, 92)
+	colW := math.Min(820, right-left)
+	p.darken(func(u, v float64) float64 { return both(scrimLeft(u-(left-92)/1280), vignette(u, v)) })
 
 	if in.church != "" {
 		m := p.face(p.semi, 26)
 		w := p.inkWidth(m, in.church, 0.32)
-		p.text(run{m, in.church, 1280 - 64 - 0.32*26 - w, 50 + m.asc, 0.32}, fade(white, 0.88))
+		p.cornerText(run{m, in.church, 1280 - 64 - 0.32*26 - w, 50, 0.32}, in.logo)
 	}
 
-	const left, colW = 92.0, 820.0
 	dateM := p.face(p.semi, 37)
 	dateW := 0.0
 	if in.date != "" {
@@ -363,32 +387,39 @@ func (p *painter) layoutLeft(in layoutInput) {
 
 // ── 틀 3: 테두리 카드 — 예배 이름은 작게, 말씀 제목(명조)을 가장 크게 ──
 func (p *painter) layoutCard(in layoutInput) {
-	p.darken(func(u, v float64) float64 { return both(scrimCenter(u, v), vignette(u, v)) })
+	x0, x1 := in.column(120, 1160, 64)
+	cx, colW := (x0+x1)/2, x1-x0
+	p.darken(func(u, v float64) float64 { return both(scrimCenter(u-(cx-640)/1280, v), vignette(u, v)) })
 	p.roundRect(30, 30, 1220, 660, 6, 2, fade(white, 0.4))
+	p.marks = nil // 테두리는 로고를 둘러싸는 것이라 "닿음"에서 뺀다
 
 	if in.church != "" {
 		m := p.face(p.semi, 28)
 		w := p.inkWidth(m, in.church, 0.5)
-		p.text(run{m, in.church, 640 - w/2, 84 + m.asc, 0.5}, fade(white, 0.92))
+		p.text(run{m, in.church, cx - w/2, 84 + m.asc, 0.5}, fade(white, 0.92))
 	}
 
-	// 예배 이름 — 강조색, 양옆에 가는 줄. 길면 줄인다
+	// 예배 이름 — 강조색, 양옆에 가는 줄. 길면 줄인다(자리가 좁으면 줄부터 짧게)
 	if in.label != "" {
-		m, label := p.fitOne(p.semi, in.label, 38, 24, 0.12, 1040-2*(150+26))
+		rule := 150.0
+		if in.beside {
+			rule = 40
+		}
+		m, label := p.fitOne(p.semi, in.label, 38, 24, 0.12, colW-2*(rule+26))
 		boxW := p.inkWidth(m, label, 0.12) + 0.12*m.size
-		x := 640 - (150+26+boxW+26+150)/2
+		x := cx - (rule+26+boxW+26+rule)/2
 		cy := 176 + (m.asc+m.desc)/2
 		line := fade(in.accent, 0.75)
-		p.roundRect(x, cy-1, 150, 2, 0, 0, line)
-		p.text(run{m, label, x + 150 + 26, 176 + m.asc, 0.12}, in.accent)
-		p.roundRect(x+150+26+boxW+26, cy-1, 150, 2, 0, 0, line)
+		p.roundRect(x, cy-1, rule, 2, 0, 0, line)
+		p.text(run{m, label, x + rule + 26, 176 + m.asc, 0.12}, in.accent)
+		p.roundRect(x+rule+26+boxW+26, cy-1, rule, 2, 0, 0, line)
 	}
 
 	// 가운데에 놓는 줄이 로고에 닿지 않는 폭 — 로고가 그 높이(y0~y1)에 걸칠 때만 줄인다 (틀 1 의 띠와 같은 규칙)
 	clearW := func(y0, y1 float64) float64 {
 		lg := in.logo
-		if lg.empty() || lg.y1 <= y0 || lg.y0 >= y1 {
-			return 1040
+		if in.beside || lg.empty() || lg.y1 <= y0 || lg.y0 >= y1 {
+			return colW
 		}
 		half := lg.x0 - 24 - 640
 		if lg.x0 < 640 {
@@ -424,10 +455,11 @@ func (p *painter) layoutCard(in layoutInput) {
 		}
 		y = 236 + (640-236-(titleH+gap+footH))/2 // 가장 큰 경우(112 두 줄 + 아래 줄)도 이 높이 안에 든다
 	}
-	place(1040)
-	if w := clearW(y, y+titleH); w < 1040 {
+	place(colW)
+	if w := clearW(y, y+titleH); w < colW {
 		// 제목이 로고 높이에 걸치면 로고 옆 폭 안에서 다시 맞춘다
 		place(w)
+		p.cramped = in.title != "" && strings.HasSuffix(lines[len(lines)-1], "…")
 	}
 
 	if in.title != "" {
@@ -435,7 +467,7 @@ func (p *painter) layoutCard(in layoutInput) {
 		runs := make([]run, len(lines))
 		for i, line := range lines {
 			w := p.inkWidth(titleM, line, 0)
-			runs[i] = run{titleM, line, 640 - w/2, y + float64(i)*lh + (lh-(titleM.asc+titleM.desc))/2 + titleM.asc, 0}
+			runs[i] = run{titleM, line, cx - w/2, y + float64(i)*lh + (lh-(titleM.asc+titleM.desc))/2 + titleM.asc, 0}
 		}
 		p.shadow(runs, 6, 28, 0.5)
 		for _, r := range runs {
@@ -447,12 +479,13 @@ func (p *painter) layoutCard(in layoutInput) {
 	if foot != "" {
 		maxW := clearW(y, y+footH)
 		m, text := p.fitOne(p.semi, foot, 39, 26, 0.04, maxW)
+		p.cramped = p.cramped || (maxW < colW && text != foot)
 		if over := p.inkWidth(m, foot, 0.04) - maxW; over > 0 && in.scripture != "" && in.date != "" {
 			// 가장 작은 글자로도 넘치면 날짜는 남기고 본문을 줄인다
 			text = p.ellipsize(m, in.scripture, 0.04, p.inkWidth(m, in.scripture, 0.04)-over) + footSep + in.date
 		}
 		w := p.inkWidth(m, text, 0.04)
-		r := run{m, text, 640 - w/2, y + (footH-(m.asc+m.desc))/2 + m.asc, 0.04}
+		r := run{m, text, cx - w/2, y + (footH-(m.asc+m.desc))/2 + m.asc, 0.04}
 		p.shadow([]run{r}, 3, 12, 0.5) // 배경의 밝은 자리(눈 언덕 등)에 걸쳐도 읽히게
 		p.text(r, fade(white, 0.9))
 	}
