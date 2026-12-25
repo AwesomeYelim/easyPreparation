@@ -338,8 +338,7 @@ export default function LyricsManager() {
       setDisplayPanelOpen(true);
       openDisplayWindow();
 
-      const res = await apiClient.appendToDisplay(appendItems, "lyrics");
-      if (!res.ok) throw new Error("전송 실패");
+      await apiClient.appendToDisplay(appendItems, "lyrics");
       // Display 전송 성공 시 히스토리 저장
       addToHistory(payload.map((s) => ({ title: s.title, lyrics: s.lyrics, bpm: s.bpm })));
     } catch (error) {

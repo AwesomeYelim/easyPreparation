@@ -285,13 +285,12 @@ export default function BiblePage() {
     try {
       setDisplayPanelOpen(true);
       openDisplayWindow();
-      const res = await apiClient.appendToDisplay([{
+      await apiClient.appendToDisplay([{
         title: "성경",
         info: "b_edit",
         obj,
         versionId,
       }], "bible");
-      if (!res.ok) throw new Error(`HTTP ${res.status}`);
       toast.success("프로젝터 순서에 추가했습니다.");
     } catch (e) {
       console.error("Display 전송 에러:", e);

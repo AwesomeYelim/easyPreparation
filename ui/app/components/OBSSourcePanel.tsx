@@ -354,28 +354,6 @@ export default function OBSSourcePanel({ open, onClose, inline = false }: OBSSou
     setBusy(false);
   };
 
-  const handleLogoApply = async () => {
-    if (!selectedScene) {
-      showToast("씬을 선택하세요");
-      return;
-    }
-    setBusy(true);
-    try {
-      const res = await apiClient.applyOBSLogo(selectedScene, logoPosition, LOGO_SCALE);
-      if (res.ok) {
-        setLogoApplied(true);
-        setLogoItemId(res.sceneItemId ?? null);
-        showToast("OBS에 로고 적용 완료", "info");
-        fetchSources();
-      } else {
-        showToast(res.error || "적용 실패");
-      }
-    } catch {
-      showToast("적용 실패");
-    }
-    setBusy(false);
-  };
-
   const fetchDevices = async () => {
     setLoadingDevices(true);
     try {

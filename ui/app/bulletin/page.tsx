@@ -259,14 +259,6 @@ export default function Bulletin() {
     }
   };
 
-  const worshipTypeLabels: Record<WorshipType, string> = {
-    main_worship: "주일예배",
-    after_worship: "오후예배",
-    wed_worship: "수요예배",
-    fri_worship: "금요예배",
-    special_worship: "기념 예배",
-  };
-
   return (
     <div className="flex flex-col w-full min-h-full">
       {/* 상단 헤더 */}

@@ -49,14 +49,13 @@ export default function HymnSearch() {
     try {
       setDisplayPanelOpen(true);
       openDisplayWindow();
-      const res = await apiClient.appendToDisplay([
+      await apiClient.appendToDisplay([
         {
           title: "찬송",
           info: "c_edit",
           obj: `${selected.number}장`,
         },
       ], "lyrics");
-      if (!res.ok) throw new Error(`HTTP ${res.status}`);
       // 보낸 게 확인된 뒤에만 전송 목록에 올린다 (중복 방지)
       setPickedHymns((prev) => {
         if (prev.some((h) => h.number === selected.number && h.hymnbook === selected.hymnbook)) return prev;
