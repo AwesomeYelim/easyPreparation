@@ -41,7 +41,7 @@ type ActiveArea = "header" | "main" | "footer";
 const LAYOUTS: { key: ThumbnailLayout; label: string }[] = [
   { key: "center", label: "틀 1 · 가운데" },
   { key: "left", label: "틀 2 · 왼쪽" },
-  { key: "card", label: "틀 3 · 예배 이름" },
+  { key: "card", label: "틀 3 · 테두리" },
   { key: "classic", label: "직접 꾸미기" },
 ];
 const DEFAULT_LAYOUT: ThumbnailLayout = "center";

@@ -19,7 +19,7 @@ const (
 	LayoutClassic = "classic" // 지금 모양 — 가운데 세 줄. Generate 가 그린다
 	LayoutCenter  = "center"  // 틀 1 — 가운데 정렬 + 아래 정보 띠
 	LayoutLeft    = "left"    // 틀 2 — 왼쪽 정렬 + 큰 제목
-	LayoutCard    = "card"    // 틀 3 — 예배 이름 카드
+	LayoutCard    = "card"    // 틀 3 — 테두리 카드 + 명조 제목
 )
 
 // LayoutConfig — 새 틀(LayoutCenter·LayoutLeft·LayoutCard) 생성 설정.
@@ -361,7 +361,7 @@ func (p *painter) layoutLeft(in layoutInput) {
 	}
 }
 
-// ── 틀 3: 예배 이름 카드 ──
+// ── 틀 3: 테두리 카드 — 예배 이름은 작게, 말씀 제목(명조)을 가장 크게 ──
 func (p *painter) layoutCard(in layoutInput) {
 	p.darken(func(u, v float64) float64 { return both(scrimCenter(u, v), vignette(u, v)) })
 	p.roundRect(30, 30, 1220, 660, 6, 2, fade(white, 0.4))
@@ -372,47 +372,88 @@ func (p *painter) layoutCard(in layoutInput) {
 		p.text(run{m, in.church, 640 - w/2, 84 + m.asc, 0.5}, fade(white, 0.92))
 	}
 
-	// 날짜 — 양옆에 가는 줄
-	if in.date != "" {
-		m := p.face(p.semi, 36)
-		boxW := p.inkWidth(m, in.date, 0.12) + 0.12*36
+	// 예배 이름 — 강조색, 양옆에 가는 줄. 길면 줄인다
+	if in.label != "" {
+		m, label := p.fitOne(p.semi, in.label, 38, 24, 0.12, 1040-2*(150+26))
+		boxW := p.inkWidth(m, label, 0.12) + 0.12*m.size
 		x := 640 - (150+26+boxW+26+150)/2
 		cy := 176 + (m.asc+m.desc)/2
 		line := fade(in.accent, 0.75)
 		p.roundRect(x, cy-1, 150, 2, 0, 0, line)
-		p.text(run{m, in.date, x + 150 + 26, 176 + m.asc, 0.12}, in.accent)
+		p.text(run{m, label, x + 150 + 26, 176 + m.asc, 0.12}, in.accent)
 		p.roundRect(x+150+26+boxW+26, cy-1, 150, 2, 0, 0, line)
 	}
 
-	// 예배 이름 — 가장 크게. 길면 줄인다
-	if in.label != "" {
-		m, label := p.fitOne(p.heavy, in.label, 158, 64, 0.13, 1040)
-		w := p.inkWidth(m, label, 0.13)
-		const centerY = 236 + 1.1*158/2
-		r := run{m, label, 640 - w/2, centerY + (m.asc-m.desc)/2, 0.13}
-		p.shadow([]run{r}, 8, 32, 0.5)
-		p.text(r, white)
+	// 가운데에 놓는 줄이 로고에 닿지 않는 폭 — 로고가 그 높이(y0~y1)에 걸칠 때만 줄인다 (틀 1 의 띠와 같은 규칙)
+	clearW := func(y0, y1 float64) float64 {
+		lg := in.logo
+		if lg.empty() || lg.y1 <= y0 || lg.y0 >= y1 {
+			return 1040
+		}
+		half := lg.x0 - 24 - 640
+		if lg.x0 < 640 {
+			half = 640 - 24 - lg.x1
+		}
+		return math.Max(320, math.Min(1040, 2*half))
 	}
 
-	// 말씀 제목(명조, 따옴표) + 본문
-	y := 456.0
+	// 아래 한 줄 — 본문 · 날짜
+	const footSep = "  ·  "
+	foot := in.scripture
+	if foot != "" && in.date != "" {
+		foot += footSep
+	}
+	foot += in.date
+	footH := 0.0
+	if foot != "" {
+		m := p.face(p.semi, 39)
+		footH = m.asc + m.desc
+	}
+
+	// 말씀 제목(명조, 따옴표) — 가장 크게. 아래 한 줄과 한 덩어리로 세로 가운데에 둔다
+	var titleM *mface
+	var lines []string
+	var titleH, gap, y float64
+	place := func(maxW float64) {
+		if in.title != "" {
+			titleM, lines = p.fitTitle(p.serif, "“"+in.title+"”", 112, 56, 0, maxW, 2, 3, true)
+			titleH = 1.3 * titleM.size * float64(len(lines))
+			if footH > 0 {
+				gap = 22
+			}
+		}
+		y = 236 + (640-236-(titleH+gap+footH))/2 // 가장 큰 경우(112 두 줄 + 아래 줄)도 이 높이 안에 든다
+	}
+	place(1040)
+	if w := clearW(y, y+titleH); w < 1040 {
+		// 제목이 로고 높이에 걸치면 로고 옆 폭 안에서 다시 맞춘다
+		place(w)
+	}
+
 	if in.title != "" {
-		m, lines := p.fitTitle(p.serif, "“"+in.title+"”", 56, 38, 0, 1040, 2, 3, true)
-		lh := 1.3 * m.size
+		lh := 1.3 * titleM.size
 		runs := make([]run, len(lines))
 		for i, line := range lines {
-			w := p.inkWidth(m, line, 0)
-			runs[i] = run{m, line, 640 - w/2, y + float64(i)*lh + (lh-(m.asc+m.desc))/2 + m.asc, 0}
+			w := p.inkWidth(titleM, line, 0)
+			runs[i] = run{titleM, line, 640 - w/2, y + float64(i)*lh + (lh-(titleM.asc+titleM.desc))/2 + titleM.asc, 0}
 		}
-		p.shadow(runs, 4, 18, 0.5)
+		p.shadow(runs, 6, 28, 0.5)
 		for _, r := range runs {
 			p.text(r, white)
 		}
-		y += lh*float64(len(lines)) + 16
+		y += titleH + gap
 	}
-	if in.scripture != "" {
-		m, scripture := p.fitOne(p.semi, in.scripture, 39, 26, 0.04, 1040)
-		w := p.inkWidth(m, scripture, 0.04)
-		p.text(run{m, scripture, 640 - w/2, y + m.asc, 0.04}, fade(white, 0.9))
+
+	if foot != "" {
+		maxW := clearW(y, y+footH)
+		m, text := p.fitOne(p.semi, foot, 39, 26, 0.04, maxW)
+		if over := p.inkWidth(m, foot, 0.04) - maxW; over > 0 && in.scripture != "" && in.date != "" {
+			// 가장 작은 글자로도 넘치면 날짜는 남기고 본문을 줄인다
+			text = p.ellipsize(m, in.scripture, 0.04, p.inkWidth(m, in.scripture, 0.04)-over) + footSep + in.date
+		}
+		w := p.inkWidth(m, text, 0.04)
+		r := run{m, text, 640 - w/2, y + (footH-(m.asc+m.desc))/2 + m.asc, 0.04}
+		p.shadow([]run{r}, 3, 12, 0.5) // 배경의 밝은 자리(눈 언덕 등)에 걸쳐도 읽히게
+		p.text(r, fade(white, 0.9))
 	}
 }

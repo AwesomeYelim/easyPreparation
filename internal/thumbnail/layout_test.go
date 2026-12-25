@@ -141,6 +141,38 @@ func TestLayoutChurchNameAndLogo(t *testing.T) {
 	}
 }
 
+// TestLayoutTitleIsLargest — 어느 틀이든 말씀 제목이 예배 이름보다 크게 그려진다.
+// 같은 글자를 한 번은 예배 이름 칸에, 한 번은 말씀 제목 칸에 넣어 바뀐 넓이를 비교한다
+func TestLayoutTitleIsLargest(t *testing.T) {
+	changed := func(a, b []uint8) int {
+		n := 0
+		for i := 0; i < len(a); i += 4 {
+			if !bytes.Equal(a[i:i+3], b[i:i+3]) {
+				n++
+			}
+		}
+		return n
+	}
+	for _, layout := range newLayouts {
+		render := func(label, title string) []uint8 {
+			cfg := sampleLayoutConfig(layout)
+			cfg.Church, cfg.DateText, cfg.Scripture = "", "", ""
+			cfg.Label, cfg.SermonTitle = label, title
+			img, err := RenderLayout(cfg)
+			if err != nil {
+				t.Fatal(err)
+			}
+			return img.Pix
+		}
+		const text = "성탄 감사예배"
+		empty := render("", "")
+		label, title := changed(render(text, ""), empty), changed(render("", text), empty)
+		if title < 2*label {
+			t.Errorf("%s: title covers %d px, label %d px — the title should be the largest text", layout, title, label)
+		}
+	}
+}
+
 func testPainter(t *testing.T) *painter {
 	t.Helper()
 	p, err := newPainter(image.NewRGBA(image.Rect(0, 0, 1280, 720)))
