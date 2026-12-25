@@ -44,6 +44,23 @@ export const worshipOrderState = atom<Record<WorshipType, WorshipOrderItem[]>>({
   effects: [localStorageEffect<Record<WorshipType, WorshipOrderItem[]>>("ep_worship_order")],
 });
 
+// 편집 화면에서 고른 예배 종류 — 썸네일 탭이 같은 예배를 따라가도록 같이 쓴다.
+// 예전부터 따옴표 없는 글자로 저장해 왔으므로(ep_selected_worship_type) 그 형식 그대로 읽고 쓴다.
+// 처음 값은 바로 읽는다 — 편집 화면이 첫 그림부터 저장된 예배의 순서를 불러오던 동작을 그대로 둔다
+const WORSHIP_TYPES: WorshipType[] = ["main_worship", "after_worship", "wed_worship", "fri_worship", "special_worship"];
+export const selectedWorshipTypeState = atom<WorshipType>({
+  key: "selectedWorshipTypeState",
+  default: "main_worship",
+  effects: [
+    ({ setSelf, onSet }) => {
+      if (typeof window === "undefined") return;
+      const saved = localStorage.getItem("ep_selected_worship_type") as WorshipType | null;
+      if (saved && WORSHIP_TYPES.includes(saved)) setSelf(saved);
+      onSet((type) => localStorage.setItem("ep_selected_worship_type", type));
+    },
+  ],
+});
+
 export const selectedDetailState = atom<WorshipOrderItem>({
   key: "selectedDetailState",
   default: { key: "", title: "", obj: "", info: "-", lead: "" },

@@ -4,7 +4,13 @@ import { useState, useEffect, useCallback, useRef, useMemo } from "react";
 import { useRecoilValue, useRecoilState } from "recoil";
 import { apiClient } from "@/lib/apiClient";
 import { ThumbnailConfig, TextStyles, TextStyle, ThumbnailLayout, BuiltinBackground } from "@/types";
-import { worshipOrderState, WorshipType, includeThumbnailOnStreamState, includeTitleOnStreamState } from "@/recoilState";
+import {
+  worshipOrderState,
+  WorshipType,
+  includeThumbnailOnStreamState,
+  includeTitleOnStreamState,
+  selectedWorshipTypeState,
+} from "@/recoilState";
 import { useAutoSave } from "./useAutoSave";
 import { extractSermon } from "@/lib/broadcastTitle";
 import DarkImageDropZone from "./DarkImageDropZone";
@@ -56,6 +62,28 @@ function thumbBgUrl(ref: string, worshipType: string, layout: string, version = 
   }
   if (ref) return apiClient.getThumbnailImageUrl(ref) + `&v=${version}`;
   return apiClient.getThumbnailBuiltinUrl({ forType: worshipType, layout });
+}
+
+/** 오늘 날짜(이 PC 의 시간대, "2026-12-25"). toISOString 은 UTC 라 오전 9시 전에는 어제가 된다 */
+function localToday(): string {
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+}
+
+/** 그 날짜의 기념 예배 이름을 바꾼 설정. 등록이 없으면 만들고, 이름을 다 지웠는데 고른 배경도 없으면 등록을 없앤다 */
+function withSpecialName(config: ThumbnailConfig, date: string, name: string): ThumbnailConfig {
+  if (!date) return config;
+  const idx = config.specials.findIndex((s) => s.date === date);
+  if (idx < 0) {
+    if (!name) return config;
+    return { ...config, specials: [...config.specials, { date, label: name, background: "", titleOverride: name }] };
+  }
+  if (!name && !config.specials[idx].background) {
+    return { ...config, specials: config.specials.filter((_, i) => i !== idx) };
+  }
+  const specials = [...config.specials];
+  specials[idx] = { ...specials[idx], label: name, titleOverride: name };
+  return { ...config, specials };
 }
 
 /** 값이 delay ms 동안 그대로일 때만 따라간다 (글자를 칠 때마다 미리보기를 다시 받지 않게) */
@@ -445,15 +473,34 @@ export default function InspectorSpecialTab() {
   // 저장이 끝난 횟수 — 서버가 그리는 미리보기는 저장된 설정을 쓰므로 저장 뒤에 다시 받는다
   const [savedTick, setSavedTick] = useState(0);
 
+  // 마지막으로 저장한(또는 불러온) 설정 — 같은 것을 두 번 보내지 않고, 탭을 떠날 때 남은 변경을 알아낸다
+  const lastSaved = useRef<ThumbnailConfig | null>(null);
+  const latestConfig = useRef<ThumbnailConfig | null>(null);
+  latestConfig.current = thumbConfig;
+
   useEffect(() => {
-    apiClient.getThumbnailConfig().then(setThumbConfig).catch(console.error);
+    apiClient
+      .getThumbnailConfig()
+      .then((c) => {
+        lastSaved.current = c;
+        setThumbConfig(c);
+      })
+      .catch(console.error);
     apiClient.getThumbnailBuiltins().then(setBuiltins).catch(console.error);
+    // 탭을 떠날 때 아직 보내지 않은 변경을 저장한다 (자동 저장은 600ms 뒤라 바로 떠나면 빠진다)
+    return () => {
+      const c = latestConfig.current;
+      if (c && c !== lastSaved.current) apiClient.saveThumbnailConfig(c).catch(console.error);
+    };
   }, []);
 
-  useAutoSave(
-    thumbConfig,
-    (c) => apiClient.saveThumbnailConfig(c).then(() => setSavedTick((n) => n + 1)).catch(console.error)
-  );
+  const saveNow = (c: ThumbnailConfig) => {
+    lastSaved.current = c;
+    apiClient.saveThumbnailConfig(c).then(() => setSavedTick((n) => n + 1)).catch(console.error);
+  };
+  useAutoSave(thumbConfig, (c) => {
+    if (c !== lastSaved.current) saveNow(c);
+  });
 
   const layout: ThumbnailLayout = thumbConfig?.layout || DEFAULT_LAYOUT;
 
@@ -462,9 +509,8 @@ export default function InspectorSpecialTab() {
   const [newBgFile, setNewBgFile] = useState<File | null>(null);
   const [newBgPreview, setNewBgPreview] = useState<string | null>(null);
   const [uploading, setUploading] = useState<string | null>(null);
-  const [previewSelectVal, setPreviewSelectVal] = useState("main_worship");
   const [previewType, setPreviewType] = useState("main_worship");
-  const [previewDate, setPreviewDate] = useState(() => new Date().toISOString().slice(0, 10));
+  const [previewDate, setPreviewDate] = useState(localToday);
   const [generating, setGenerating] = useState(false);
   const [activeArea, setActiveArea] = useState<ActiveArea | null>(null);
   const [textOverridesByType, setTextOverridesByType] = useState<Record<string, Record<string, string>>>({});
@@ -479,7 +525,6 @@ export default function InspectorSpecialTab() {
   const [bgVersions, setBgVersions] = useState<Record<string, number>>({});
 
   const handleSelectChange = (val: string) => {
-    setPreviewSelectVal(val);
     setActiveArea(null);
     if (val.startsWith("special:")) {
       // 등록한 기념 예배를 고르면 그 날짜의 기념 예배 순서로 미리 본다
@@ -489,6 +534,22 @@ export default function InspectorSpecialTab() {
       setPreviewType(val);
     }
   };
+
+  // 편집 화면에서 고른 예배를 따라간다 — 기념 예배를 준비 중이면 이 탭도 기념 예배로 연다.
+  // 기념 예배는 오늘(없으면 가장 가까운 다음) 등록 날짜로 맞춘다. 이 탭에서 직접 바꾼 선택은 편집 화면의 예배가 다시 바뀔 때까지 둔다
+  const editorType = useRecoilValue(selectedWorshipTypeState);
+  const followedType = useRef<string | null>(null);
+  useEffect(() => {
+    if (!thumbConfig || followedType.current === editorType) return;
+    followedType.current = editorType;
+    setPreviewType(editorType);
+    setActiveArea(null);
+    if (editorType === "special_worship") {
+      const today = localToday();
+      const next = thumbConfig.specials.map((s) => s.date).filter((d) => d >= today).sort()[0];
+      if (next) setPreviewDate(next);
+    }
+  }, [editorType, thumbConfig]);
 
   // 예배 순서에서 말씀 제목 + 성경봉독 추출 (유튜브 탭과 같은 함수)
   // 기념 예배 순서를 아직 연 적이 없으면 서버(worshipOrderReadPath)와 같이 주일예배 순서로 본다
@@ -533,8 +594,12 @@ export default function InspectorSpecialTab() {
       v: `${savedTick}|${sermonTitle}|${scripture}`,
     })
   );
-  const serverPreviewUrl = (l: ThumbnailLayout, width: number) =>
-    apiClient.getThumbnailPreviewUrl(previewType, previewDate, { layout: l, width, ...JSON.parse(previewInputs) });
+  const serverPreviewUrl = (l: ThumbnailLayout, width: number) => {
+    const inputs = JSON.parse(previewInputs);
+    // 위 칸의 뜻이 틀과 "직접 꾸미기"에서 다르다 — 지금 고른 쪽과 다른 종류의 카드에는 위 칸 글자를 넘기지 않는다
+    if ((l === "classic") !== (layout === "classic")) inputs.header = "";
+    return apiClient.getThumbnailPreviewUrl(previewType, previewDate, { layout: l, width, ...inputs });
+  };
 
   // 틀을 고르면 바로 저장한다 (자동 저장은 600ms 뒤라 탭을 바로 떠나면 빠진다)
   const chooseLayout = (next: ThumbnailLayout) => {
@@ -542,7 +607,7 @@ export default function InspectorSpecialTab() {
     const config = { ...thumbConfig, layout: next };
     setThumbConfig(config);
     setActiveArea(null);
-    apiClient.saveThumbnailConfig(config).catch(console.error);
+    saveNow(config);
     if ((next === "classic") !== (layout === "classic")) {
       // 위 칸의 뜻이 다르다(틀: 예배 이름 / 직접 꾸미기: "날짜 예배 이름" 한 줄) — 고쳐 둔 값은 지운다
       setTextOverridesByType((prev) =>
@@ -567,12 +632,27 @@ export default function InspectorSpecialTab() {
     });
 
   const previewSpecial = thumbConfig?.specials.find((s) => s.date === previewDate);
+  // 선택 상자에 보이는 값 — 기념 예배이고 그 날짜에 등록이 있으면 그 등록 항목
+  const selectValue =
+    previewType === "special_worship" && previewSpecial ? `special:${previewDate}` : previewType;
 
   // 틀 1·2·3 에 서버가 넣는 예배 이름(newThumbnailJob 과 같은 규칙): 기념 예배 순서일 때만 등록한 이름을 쓴다
+  const specialName = previewSpecial?.titleOverride || previewSpecial?.label || "";
   const autoLabel =
-    previewType === "special_worship"
-      ? previewSpecial?.titleOverride || previewSpecial?.label || "기념 예배"
-      : WORSHIP_LABELS[previewType] || "예배";
+    previewType === "special_worship" ? specialName || "기념 예배" : WORSHIP_LABELS[previewType] || "예배";
+
+  // 기념 예배의 "예배 이름" 칸은 그 날짜의 등록 이름을 바로 고친다(등록이 없으면 만든다).
+  // 설정에 저장되므로 탭을 옮겨도 남고, 방송 시작 때의 제목·썸네일에도 쓰인다
+  const renameSpecial = (name: string) =>
+    setThumbConfig((prev) => prev && withSpecialName(prev, previewDate, name));
+  // 칸을 떠날 때 앞뒤 공백을 떼고 바로 저장한다
+  const commitSpecialName = () => {
+    if (!thumbConfig) return;
+    const trimmed = specialName.trim();
+    const next = trimmed === specialName ? thumbConfig : withSpecialName(thumbConfig, previewDate, trimmed);
+    if (next !== thumbConfig) setThumbConfig(next);
+    if (next !== lastSaved.current) saveNow(next);
+  };
 
   const handleNewBgFile = useCallback((file: File) => {
     setNewBgFile(file);
@@ -597,22 +677,16 @@ export default function InspectorSpecialTab() {
     const finalBgPath = bgPath,
       finalDate = newDate,
       finalLabel = newLabel;
-    setThumbConfig((prev) =>
-      prev
-        ? {
-            ...prev,
-            specials: [
-              ...prev.specials,
-              {
-                date: finalDate,
-                label: finalLabel,
-                background: finalBgPath,
-                titleOverride: finalLabel,
-              },
-            ],
-          }
-        : prev
-    );
+    setThumbConfig((prev) => {
+      if (!prev) return prev;
+      const entry = { date: finalDate, label: finalLabel, background: finalBgPath, titleOverride: finalLabel };
+      const idx = prev.specials.findIndex((s) => s.date === finalDate);
+      if (idx < 0) return { ...prev, specials: [...prev.specials, entry] };
+      // 같은 날짜가 이미 있으면 그 등록을 고친다 (날짜 하나에 등록 하나 — 배경을 새로 올리지 않았으면 있던 배경을 둔다)
+      const specials = [...prev.specials];
+      specials[idx] = { ...entry, background: finalBgPath || specials[idx].background };
+      return { ...prev, specials };
+    });
     setNewDate("");
     setNewLabel("");
     setNewBgFile(null);
@@ -707,6 +781,7 @@ export default function InspectorSpecialTab() {
     setGenerating(true);
     try {
       // 디바운스 대기 없이 즉시 저장 → 서버가 최신 config로 생성
+      lastSaved.current = thumbConfig;
       await apiClient.saveThumbnailConfig(thumbConfig);
       const overrides = textOverridesByType[previewType];
       await apiClient.generateThumbnail(previewType, previewDate, false, overrides
@@ -755,7 +830,7 @@ export default function InspectorSpecialTab() {
       {/* ── 예배 타입 + 날짜 선택 ── */}
       <div id="thumbnail-editor-top" className="flex gap-1.5 items-center">
         <select
-          value={previewSelectVal}
+          value={selectValue}
           onChange={(e) => handleSelectChange(e.target.value)}
           className="flex-1 h-7 px-2 border border-white/20 rounded-md text-[10px] bg-white/10 text-white outline-none"
         >
@@ -766,7 +841,7 @@ export default function InspectorSpecialTab() {
             <optgroup label="── 등록한 기념 예배 ──" className="bg-[#2c2c2c]">
               {thumbConfig.specials.map((s) => (
                 <option key={s.date} value={`special:${s.date}`} className="bg-[#2c2c2c]">
-                  {s.label} ({s.date.slice(2).replace(/-/g, ".")})
+                  {s.label || "기념 예배"} ({s.date.slice(2).replace(/-/g, ".")})
                 </option>
               ))}
             </optgroup>
@@ -782,7 +857,7 @@ export default function InspectorSpecialTab() {
 
       {previewSpecial && (
         <div className="text-[10px] text-[#60a5fa] bg-[#1e3a5f] px-2 py-1.5 rounded-md font-medium">
-          기념 예배 적용: {previewSpecial.label}
+          기념 예배 적용: {previewSpecial.label || "기념 예배"}
           {!previewSpecial.background
             ? " (기본 배경)"
             : previewSpecial.background.startsWith(BUILTIN_PREFIX)
@@ -839,20 +914,33 @@ export default function InspectorSpecialTab() {
                 ["main", "말씀 제목", sermonTitle],
                 ["footer", "본문", scripture],
               ] as const
-            ).map(([area, name, auto]) => (
-              <label key={area} className="flex items-center gap-1.5 text-[10px] text-pro-text-dim">
-                <span className="w-12 flex-shrink-0">{name}</span>
-                <input
-                  type="text"
-                  value={textOverrides[area] ?? ""}
-                  placeholder={auto || "없음"}
-                  onChange={(e) => setTextOverrides((prev) => ({ ...prev, [area]: e.target.value }))}
-                  className={`${inputClass} flex-1 min-w-0`}
-                />
-              </label>
-            ))}
+            ).map(([area, name, auto]) => {
+              // 기념 예배의 이름은 그 날짜의 등록 이름이다 — 다른 칸과 달리 저장된다
+              const saved = area === "header" && previewType === "special_worship";
+              return (
+                <label key={area} className="flex items-center gap-1.5 text-[10px] text-pro-text-dim">
+                  <span className="w-12 flex-shrink-0">{name}</span>
+                  <input
+                    type="text"
+                    value={saved ? specialName : textOverrides[area] ?? ""}
+                    placeholder={auto || "없음"}
+                    onChange={(e) =>
+                      saved
+                        ? renameSpecial(e.target.value)
+                        : setTextOverrides((prev) => ({ ...prev, [area]: e.target.value }))
+                    }
+                    onBlur={saved ? commitSpecialName : undefined}
+                    className={`${inputClass} flex-1 min-w-0`}
+                  />
+                </label>
+              );
+            })}
             <div className="text-[9px] text-[#666]">
-              비워 두면 예배 순서에 적힌 값을 씁니다. 글꼴·크기·색은 &quot;직접 꾸미기&quot;에서만 바꿀 수 있습니다.
+              {previewType === "special_worship"
+                ? "예배 이름은 이 날짜의 기념 예배 이름으로 저장되어 방송 제목·썸네일에 쓰입니다. 말씀 제목·본문은 "
+                : ""}
+              비워 두면 예배 순서에 적힌 값을 쓰고, 여기서 고친 글자는 &quot;썸네일 생성&quot;에만 쓰입니다(저장 안 됨).
+              글꼴·크기·색은 &quot;직접 꾸미기&quot;에서만 바꿀 수 있습니다.
             </div>
           </div>
         </>
@@ -1025,7 +1113,7 @@ export default function InspectorSpecialTab() {
             />
           </div>
           <div className="flex-1 min-w-0 flex flex-col justify-center gap-1">
-            <span className="text-xs font-medium text-white">{s.label}</span>
+            <span className="text-xs font-medium text-white">{s.label || "기념 예배"}</span>
             <span className="text-[10px] text-[#888]">{s.date}</span>
             <BuiltinSelect value={s.background} builtins={builtins} onChange={(v) => setSpecialBackground(i, v)} />
           </div>
@@ -1092,7 +1180,6 @@ export default function InspectorSpecialTab() {
         onReuse={(type, date) => {
           setPreviewType(type);
           setPreviewDate(date);
-          setPreviewSelectVal(type);
           // 편집 영역으로 스크롤
           document.getElementById("thumbnail-editor-top")?.scrollIntoView({ behavior: "smooth" });
         }}

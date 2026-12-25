@@ -5,7 +5,7 @@ import SelectedOrder from "./components/SelectedOrder";
 import Detail from "./components/Detail";
 import TemplateSelector from "./components/TemplateSelector";
 import { useState, useEffect, useRef } from "react";
-import { WorshipType, userInfoState, worshipOrderState, displayPanelOpenState } from "@/recoilState";
+import { WorshipType, userInfoState, worshipOrderState, displayPanelOpenState, selectedWorshipTypeState } from "@/recoilState";
 import { WorshipOrderItem } from "@/types";
 import { apiClient, openDisplayWindow } from "@/lib/apiClient";
 import toast from "react-hot-toast";
@@ -16,18 +16,8 @@ import { useWS } from "@/components/WebSocketProvider";
 const EMPTY_ORDER: WorshipOrderItem[] = [];
 
 export default function Bulletin() {
-  const [selectedWorshipType, setSelectedWorshipTypeRaw] = useState<WorshipType>(() => {
-    if (typeof window !== "undefined") {
-      return (localStorage.getItem("ep_selected_worship_type") as WorshipType) || "main_worship";
-    }
-    return "main_worship";
-  });
-  const setSelectedWorshipType = (type: WorshipType) => {
-    setSelectedWorshipTypeRaw(type);
-    if (typeof window !== "undefined") {
-      localStorage.setItem("ep_selected_worship_type", type);
-    }
-  };
+  // 고른 예배 종류 — 썸네일 탭도 같이 본다 (브라우저에 저장하는 것은 recoilState 가 한다)
+  const [selectedWorshipType, setSelectedWorshipType] = useRecoilState(selectedWorshipTypeState);
   const [worshipOrder, setWorshipOrder] = useRecoilState(worshipOrderState);
   // 브라우저에 저장돼 있던 예전 값에는 나중에 생긴 예배 종류(기념 예배) 칸이 없다 → 빈 순서로 본다
   const selectedInfo = worshipOrder[selectedWorshipType] ?? EMPTY_ORDER;
