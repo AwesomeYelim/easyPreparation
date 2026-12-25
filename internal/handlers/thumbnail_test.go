@@ -8,6 +8,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 
@@ -97,6 +98,37 @@ func TestThumbnailJob(t *testing.T) {
 	saveThumbnailConfigForTest(t, thumbnail.ThumbnailConfig{Layout: thumbnail.LayoutCard})
 	if job, _ := newThumbnailJob("main_worship", thumbnailTestDate, "", "", "", ""); job.layout != thumbnail.LayoutCard {
 		t.Errorf("saved layout: got %q, want card", job.layout)
+	}
+}
+
+// TestThumbnailJobSpecialName — 썸네일 탭의 예배 이름 칸이 저장하는 모양(이름만 있고 배경 없음)의 기념 예배 등록이,
+// 방송 시작 때처럼 글자를 따로 넘기지 않아도 썸네일과 방송 제목에 들어간다
+func TestThumbnailJobSpecialName(t *testing.T) {
+	saveThumbnailConfigForTest(t, thumbnail.ThumbnailConfig{Specials: []thumbnail.SpecialDate{
+		{Date: thumbnailTestDate.Format("2006-01-02"), Label: "성탄 축하예배", TitleOverride: "성탄 축하예배"},
+	}})
+	job, err := newThumbnailJob(thumbnail.SpecialWorship, thumbnailTestDate, "", "", "", "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if job.modern.Label != "성탄 축하예배" || job.classic.DateLabel != "26.12.27 성탄 축하예배" {
+		t.Errorf("registered name: modern %q, classic %q", job.modern.Label, job.classic.DateLabel)
+	}
+	if job.modern.Builtin != "main" {
+		t.Errorf("no background chosen: builtin %q, want the default for the service", job.modern.Builtin)
+	}
+	cfg, err := thumbnail.LoadConfig()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, title := cfg.ResolveTheme(thumbnail.SpecialWorship, thumbnailTestDate, "말씀 제목", "요한복음 1:1"); !strings.Contains(title, "성탄 축하예배") {
+		t.Errorf("broadcast title %q does not carry the registered name", title)
+	}
+
+	// 등록이 없는 날은 "기념 예배"
+	nextDay := thumbnailTestDate.AddDate(0, 0, 1)
+	if job, _ := newThumbnailJob(thumbnail.SpecialWorship, nextDay, "", "", "", ""); job.modern.Label != "기념 예배" {
+		t.Errorf("unregistered day: label %q, want 기념 예배", job.modern.Label)
 	}
 }
 

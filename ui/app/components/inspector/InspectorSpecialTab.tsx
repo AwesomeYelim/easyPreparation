@@ -536,7 +536,8 @@ export default function InspectorSpecialTab() {
   };
 
   // 편집 화면에서 고른 예배를 따라간다 — 기념 예배를 준비 중이면 이 탭도 기념 예배로 연다.
-  // 기념 예배는 오늘(없으면 가장 가까운 다음) 등록 날짜로 맞춘다. 이 탭에서 직접 바꾼 선택은 편집 화면의 예배가 다시 바뀔 때까지 둔다
+  // 날짜는 건드리지 않는다: 다른 날짜의 등록으로 옮기면 예배 이름 칸이 그 등록을 고치게 된다.
+  // 이 탭에서 직접 바꾼 선택은 편집 화면의 예배가 다시 바뀔 때까지 둔다
   const editorType = useRecoilValue(selectedWorshipTypeState);
   const followedType = useRef<string | null>(null);
   useEffect(() => {
@@ -544,11 +545,6 @@ export default function InspectorSpecialTab() {
     followedType.current = editorType;
     setPreviewType(editorType);
     setActiveArea(null);
-    if (editorType === "special_worship") {
-      const today = localToday();
-      const next = thumbConfig.specials.map((s) => s.date).filter((d) => d >= today).sort()[0];
-      if (next) setPreviewDate(next);
-    }
   }, [editorType, thumbConfig]);
 
   // 예배 순서에서 말씀 제목 + 성경봉독 추출 (유튜브 탭과 같은 함수)
