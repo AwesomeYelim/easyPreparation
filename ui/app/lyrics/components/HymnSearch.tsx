@@ -69,9 +69,9 @@ export default function HymnSearch() {
   }, [selected, setDisplayPanelOpen]);
 
   return (
-      <div className="flex h-full min-h-[500px]">
-        {/* 좌측: 검색 & 목록 */}
-        <section className="w-80 flex-shrink-0 border-r border-pro-border flex flex-col bg-pro-surface rounded-bl-xl">
+      <div className="[container-type:inline-size] flex flex-wrap h-full min-h-[500px]">
+        {/* 좌측: 검색 & 목록 — 이 탭의 폭이 좁으면(양옆 패널을 연 좁은 창) 가사 위에 놓인다 */}
+        <section className="w-80 [@container(max-width:540px)]:w-full flex-shrink-0 border-r border-pro-border flex flex-col bg-pro-surface rounded-bl-xl">
           {/* 검색 헤더 */}
           <div className="p-5 space-y-4">
             <div className="flex items-center justify-between">
@@ -113,7 +113,7 @@ export default function HymnSearch() {
           </div>
 
           {/* 결과 목록 */}
-          <div className="flex-1 overflow-y-auto divide-y divide-pro-border/30 [&::-webkit-scrollbar]:w-1.5 [&::-webkit-scrollbar-thumb]:bg-pro-border [&::-webkit-scrollbar-thumb]:rounded-full">
+          <div className="flex-1 [@container(max-width:540px)]:max-h-40 overflow-y-auto divide-y divide-pro-border/30 [&::-webkit-scrollbar]:w-1.5 [&::-webkit-scrollbar-thumb]:bg-pro-border [&::-webkit-scrollbar-thumb]:rounded-full">
             {results.length === 0 ? (
                 <div className="flex items-center justify-center min-h-[200px] text-sm text-pro-text-dim px-4 text-center">
                   {query ? "검색 결과가 없습니다" : "번호나 제목으로 찬송가를 검색하세요"}
@@ -211,11 +211,11 @@ export default function HymnSearch() {
         </section>
 
         {/* 우측: 상세 뷰 */}
-        <section className="flex-1 flex flex-col min-w-0 overflow-hidden">
+        <section className="flex-1 [@container(max-width:540px)]:basis-full flex flex-col min-w-0 overflow-hidden">
           {selected ? (
               <>
                 {/* 상세 헤더 */}
-                <div className="px-8 py-5 border-b border-pro-border/40 bg-pro-elevated flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
+                <div className="px-8 py-5 border-b border-pro-border/40 bg-pro-elevated flex flex-col sm:flex-row [@container(max-width:620px)]:flex-col justify-between items-start sm:items-center [@container(max-width:620px)]:items-start gap-4">
                   <div>
                     <div className="flex items-center gap-2 mb-2">
                   <span className="px-2 py-0.5 bg-pro-accent/10 text-pro-accent text-[10px] font-black rounded uppercase tracking-widest">

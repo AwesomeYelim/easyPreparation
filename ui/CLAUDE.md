@@ -27,6 +27,8 @@ ProShell (CSS Grid: 48px | seqPanel | 1fr | inspPanel  ×  44px | 1fr | 90px)
 
 > `GlobalDisplayPanel` — ProShell 외부, 조건부 렌더링 (OBS 전용)
 
+> 좁은 창 배치(12-25): 순서 패널과 Studio 를 다 열면 가운데 칸은 창 폭 − 608px 이다. 그래서 두 칸 배치(성경·찬송가·내 찬양)를 위아래로 바꾸는 기준은 창 폭(`lg:`)이 아니라 칸 폭이다 — 감싸는 칸에 `[container-type:inline-size]`, 안쪽에 `[@container(max-width:400px)]:…`. `fixed` 요소(확인 창·로딩 덮개)를 품은 칸에는 `container-type` 을 두지 않는다(그 칸 안에 갇힐 수 있다)
+
 ## 주요 파일
 
 | 파일 | 역할 |

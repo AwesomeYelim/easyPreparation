@@ -181,7 +181,7 @@ export default function CustomSongManager() {
   return (
     <div className="flex flex-col h-full overflow-hidden">
       {/* 헤더 */}
-      <div className="flex items-center gap-3 px-4 py-3 border-b border-pro-border shrink-0">
+      <div className="flex max-lg:flex-wrap items-center gap-3 px-4 py-3 border-b border-pro-border shrink-0">
         <span
           className="material-symbols-outlined text-pro-accent"
           style={{ fontSize: "18px", fontVariationSettings: "'FILL' 1, 'wght' 400, 'GRAD' 0, 'opsz' 24" }}
@@ -219,10 +219,10 @@ export default function CustomSongManager() {
         </div>
       </div>
 
-      {/* 본문 */}
-      <div className="flex flex-1 overflow-hidden">
+      {/* 본문 — 폭이 좁으면(양옆 패널을 연 좁은 창) 목록을 편집 칸 위에 둔다 */}
+      <div className="[container-type:inline-size] flex flex-wrap flex-1 overflow-hidden">
         {/* 목록 */}
-        <div className="w-56 shrink-0 flex flex-col border-r border-pro-border overflow-hidden">
+        <div className="w-56 [@container(max-width:400px)]:w-full [@container(max-width:400px)]:max-h-40 shrink-0 flex flex-col border-r border-pro-border overflow-hidden">
           <div className="px-3 py-2 shrink-0">
             <span className="text-[10px] text-pro-text-muted">
               {loading ? "불러오는 중..." : `${songs.length}곡`}
@@ -276,7 +276,7 @@ export default function CustomSongManager() {
         </div>
 
         {/* 편집 */}
-        <div className="flex-1 flex flex-col overflow-hidden">
+        <div className="flex-1 [@container(max-width:400px)]:basis-full flex flex-col overflow-hidden">
           {!selected && !isNew ? (
             <div className="flex flex-col items-center justify-center h-full gap-3 text-pro-text-muted">
               <span
