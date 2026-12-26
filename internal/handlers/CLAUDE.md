@@ -5,6 +5,7 @@
 | 파일 | 역할 |
 |------|------|
 | `display.go` | `/display` 예배 슬라이드 HTML + `/display/overlay` 가사 오버레이 + 비디오 배경 `<video>` 요소 |
+| `hymnPages.go` | 찬송가 그림 쪽마다 붙일 가사(`lyricsMap`) — 균등 분배로 어긋나는 127곡은 `hymn_pages.json` 표, 나머지는 `mapLyricsToPages` |
 | `displayConfigHandlers.go` | `/api/display-config` GET/PUT — 폰트·오버레이·비디오 배경 설정 |
 | `displayStageHandlers.go` | `/display/stage` 무대 모니터 HTML (현재 슬라이드 + 다음 항목 + 경과 타이머) |
 | `videoBgHandlers.go` | 비디오 배경 업로드·목록·삭제·서빙 (`data/video-bg/`) |

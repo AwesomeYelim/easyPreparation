@@ -1630,11 +1630,8 @@ func preprocessItem(item map[string]interface{}) map[string]interface{} {
 					}
 				}
 				if hymnNum > 0 {
-					if lyrics := fetchHymnLyrics(hymnNum); lyrics != "" {
-						verses := splitVerses(lyrics)
-						if lm := mapLyricsToPages(verses, len(images)); len(lm) > 0 {
-							item["lyricsMap"] = lm
-						}
+					if lm := hymnLyricsMap(hymnNum, len(images)); len(lm) > 0 {
+						item["lyricsMap"] = lm
 					}
 				}
 			}
