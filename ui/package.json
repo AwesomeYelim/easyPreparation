@@ -9,6 +9,8 @@
     "lint": "next lint",
     "screenshot": "node ../tools/ui-tests/ui-screenshot.js",
     "test:e2e": "playwright test",
+    "test:layout": "playwright test layout",
+    "test:layout:before": "node -e \"fs.rmSync('e2e/.before',{recursive:true,force:true})\" && playwright test layout.spec --update-snapshots=all",
     "test:ui": "node ../tools/ui-tests/ui-test.js",
     "ui:check": "node ../tools/ui-tests/ui-check.js"
   },

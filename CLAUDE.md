@@ -49,7 +49,7 @@ Go 코드를 볼 때는 `.claude/bin/indexer` 를 먼저 쓴다(세션 시작 �
 1. `git diff` 재확인
 2. 변경한 함수의 호출처 1개 이상 확인(indexer `-callers` 또는 Grep)
 3. Go 수정 → 훅이 해당 패키지 `go vet` 을 돌린다. 서버 동작은 `make dev` 로 확인
-4. UI 수정 → 훅이 `tsc --noEmit` 를 돌린다. 화면은 브라우저(클라우드면 헤드리스 스크린샷)로 확인
+4. UI 수정 → 훅이 `tsc --noEmit` 를 돌린다. 화면 파일은 고치기 **전에** `/layout-check` 를 열고 그 순서를 따른다(고치기 전 그림 → 고침 → 같은 검사 → 전후 그림)
 
 ## 라우팅
 - `${BASE_URL}` = Go 서버 `http://localhost:8080`
@@ -73,6 +73,7 @@ make build-desktop  # Wails Desktop
 
 ## 에이전트·스킬
 - `deployer` 에이전트 / `/deploy` — 릴리스·태그·릴리스 노트·CI. 사용자가 "배포/릴리스/태그" 라고 할 때만. 정식 릴리스는 배포 서버가 다음 날 03:00 자동 반영한다(일요일 제외).
+- `/layout-check` — 화면을 고치는 순서(사용자가 정함). 화면이 깨졌다·고쳐 달라는 요청은 이것부터
 - `ui-debug-loop`, `ui-inspector` — UI 스크린샷·기능 테스트, 레이아웃 교정
 - `/review`, `/health`, `/worship-plan`, `/grill-me`, `/handoff`
 - CI/CD 상세: `.github/workflows/CLAUDE.md`

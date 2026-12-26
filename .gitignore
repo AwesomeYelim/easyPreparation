@@ -92,6 +92,8 @@ cmd/desktop/build/windows/nsis/MicrosoftEdgeWebview2Setup.exe
 # Wails 생성 파일
 ui/wailsjs/
 ui/out/
+ui/e2e/.before/
+ui/test-results/
 ui/package.json.md5
 
 # 빌드 바이너리
