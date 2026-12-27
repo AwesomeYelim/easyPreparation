@@ -473,7 +473,7 @@ export default function ProSequencePanel({ standalone = false }: ProSequencePane
                 const scale = gridCellWidth / 1920;
                 return (
                   <div
-                    key={item.key || i}
+                    key={item.key || `idx-${i}`}
                     className="relative rounded overflow-hidden cursor-pointer border-2 transition-all hover:opacity-90"
                     style={{
                       height: `${cellHeight}px`,
@@ -565,7 +565,7 @@ export default function ProSequencePanel({ standalone = false }: ProSequencePane
           const isPdfOnly = item.info === "pdf_only";
 
           return (
-            <div key={item.key || i}>
+            <div key={item.key || `idx-${i}`}>
               <div
                 className={`flex items-center gap-1.5 px-3 py-1 cursor-pointer border-l-2 transition-all ${
                   isPdfOnly || item.hidden
