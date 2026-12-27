@@ -39,6 +39,29 @@ type App struct {
 	shutdownFns []func()
 }
 
+// consoleWriter — 콘솔 출력을 따로 도는 고루틴에 맡겨, 콘솔이 막혀도 로그를 쓰는 쪽이 기다리지 않게 한다.
+// (Windows 콘솔 창은 마우스로 글자를 선택하면 출력이 멈춘다. 슬라이드 넘김이 로그를 쓴 뒤 방송하므로 같이 멈췄다)
+// 밀린 줄이 가득 차면 콘솔 쪽만 버린다. 파일에는 모두 남는다.
+type consoleWriter chan []byte
+
+func newConsoleWriter(w io.Writer) consoleWriter {
+	c := make(consoleWriter, 256)
+	go func() {
+		for line := range c {
+			_, _ = w.Write(line)
+		}
+	}()
+	return c
+}
+
+func (c consoleWriter) Write(p []byte) (int, error) {
+	select {
+	case c <- append([]byte(nil), p...): // log 가 p 를 다시 쓰므로 복사한다
+	default:
+	}
+	return len(p), nil
+}
+
 // SetupLogFile — execPath/logs/app.log 에 로그를 저장 (콘솔 동시 출력)
 // 반환된 *os.File은 앱 종료 시 닫아야 합니다.
 func SetupLogFile(execPath string) *os.File {
@@ -54,8 +77,8 @@ func SetupLogFile(execPath string) *os.File {
 		log.Printf("[log] 로그 파일 생성 실패: %v", err)
 		return nil
 	}
-	// 콘솔 + 파일 동시 출력
-	log.SetOutput(io.MultiWriter(os.Stderr, f))
+	// 파일 + 콘솔 동시 출력
+	log.SetOutput(io.MultiWriter(f, newConsoleWriter(os.Stderr)))
 	log.SetFlags(log.Ldate | log.Ltime | log.Lmicroseconds)
 	log.Printf("[log] 로그 파일: %s", logPath)
 	// 7일 이상 된 로그 파일 정리

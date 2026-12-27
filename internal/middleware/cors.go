@@ -6,7 +6,7 @@ import (
 	"strings"
 )
 
-// isAllowedOrigin — localhost, 127.0.0.1, 사설 IP(192.168.x.x, 10.x.x.x, 172.16-31.x.x)만 허용
+// isAllowedOrigin — localhost, 127.0.0.1, 사설 IP(192.168.x.x, 10.x.x.x, 172.16-31.x.x, Tailscale 100.64-127.x.x)만 허용
 func isAllowedOrigin(origin string) bool {
 	if origin == "" {
 		return false
@@ -39,6 +39,7 @@ func isAllowedOrigin(origin string) bool {
 		{"10.0.0.0", "255.0.0.0"},         // 10.0.0.0/8
 		{"172.16.0.0", "255.240.0.0"},      // 172.16.0.0/12
 		{"192.168.0.0", "255.255.0.0"},     // 192.168.0.0/16
+		{"100.64.0.0", "255.192.0.0"},      // 100.64.0.0/10 (Tailscale)
 	}
 	for _, r := range privateRanges {
 		network := net.ParseIP(r.network)

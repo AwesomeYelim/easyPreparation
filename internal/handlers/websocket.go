@@ -2,7 +2,6 @@ package handlers
 
 import (
 	"encoding/json"
-	"fmt"
 	"log"
 	"net/http"
 	"sync"
@@ -92,13 +91,13 @@ func (c *wsClient) safeWrite(msg []byte) error {
 func WebSocketHandler(w http.ResponseWriter, r *http.Request) {
 	conn, err := upgrader.Upgrade(w, r, nil)
 	if err != nil {
-		fmt.Println("WebSocket Upgrade Error:", err)
+		log.Printf("[ws] upgrade failed: %v", err)
 		return
 	}
 	defer conn.Close()
 
 	wsc := addClient(conn, r.URL.Query().Get("client") == "display")
-	fmt.Println("WebSocket client connected")
+	log.Printf("[ws] client connected: %s", r.RemoteAddr)
 
 	// 새 클라이언트에게 현재 order + idx + churchName 전송
 	orderMu.RLock()
@@ -131,7 +130,7 @@ func WebSocketHandler(w http.ResponseWriter, r *http.Request) {
 		_, msg, err := conn.ReadMessage()
 		if err != nil {
 			removeClient(conn)
-			fmt.Println("WebSocket client disconnected")
+			log.Printf("[ws] client disconnected: %s (%v)", r.RemoteAddr, err)
 			break
 		}
 		// Display HTML이 보고하는 position 처리

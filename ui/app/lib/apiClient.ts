@@ -161,15 +161,16 @@ export const apiClient = {
       body: JSON.stringify({ items: order, churchName: churchName || "", email: email || "", worshipType: worshipType || "", ...(preprocessed ? { preprocessed: true } : {}) }),
     }),
 
+  // 넘김은 Next 개발 서버(:3000)를 거치지 않고 Go 서버로 바로 보낸다 — :3000 이 멈춰도 예배 중 넘김은 계속되게
   navigateDisplay: (direction: "next" | "prev") =>
-    fetch(`${BASE_URL}/display/navigate`, {
+    fetch(`${DISPLAY_ORIGIN || BASE_URL}/display/navigate`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ direction }),
     }).then(okOrThrow),
 
   jumpDisplay: (index: number, subPageIdx?: number) =>
-    fetch(`${BASE_URL}/display/jump`, {
+    fetch(`${DISPLAY_ORIGIN || BASE_URL}/display/jump`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ index, subPageIdx: subPageIdx ?? 0 }),
