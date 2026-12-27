@@ -20,6 +20,7 @@ export function useGlobalWebSocket(url: string) {
 
   useEffect(() => {
     let reconnectTimer: ReturnType<typeof setTimeout>;
+    let disposed = false;
 
     const connect = () => {
       const socket = new WebSocket(url);
@@ -45,8 +46,9 @@ export function useGlobalWebSocket(url: string) {
       };
 
       socket.onclose = () => {
-        setIsOpen(false);
         clearInterval(pingInterval);
+        if (disposed) return; // 화면이 정리하며 닫은 연결은 되살리지 않는다
+        setIsOpen(false);
         reconnectTimer = setTimeout(() => connect(), 5000);
       };
     };
@@ -54,6 +56,7 @@ export function useGlobalWebSocket(url: string) {
     connect();
 
     return () => {
+      disposed = true;
       clearTimeout(reconnectTimer);
       ws.current?.close();
     };
