@@ -94,7 +94,7 @@ embed-assets:
 build:
 	@echo "Building Next.js (static export)..."
 	@# API/WS 주소를 빌드에 박지 않는다(.env.local 무시) — 앱은 접속한 주소(origin)를 써서 폰(LAN IP)에서도 동작
-	@cd ui && NEXT_PUBLIC_API_BASE_URL= $(RUN_NPM) run build
+	@cd ui && NEXT_PUBLIC_API_BASE_URL= NEXT_PUBLIC_WS_URL= $(RUN_NPM) run build
 	@$(MAKE) embed-assets
 	@echo "Building Go binary (with embedded frontend + data)..."
 	@go build -ldflags="$(LDFLAGS)" -o bin/server ./cmd/server/
@@ -121,7 +121,7 @@ clean:
 build-frontend:
 	@echo "Building Next.js (static export)..."
 	@# API/WS 주소를 빌드에 박지 않는다(.env.local 무시) — 앱은 접속한 주소(origin)를 써서 폰(LAN IP)에서도 동작
-	@cd ui && NEXT_PUBLIC_API_BASE_URL= $(RUN_NPM) run build
+	@cd ui && NEXT_PUBLIC_API_BASE_URL= NEXT_PUBLIC_WS_URL= $(RUN_NPM) run build
 	@$(MAKE) embed-assets
 
 # ── Desktop 앱 빌드 (Wails v3) ────────────────────────────────────────────────
@@ -149,7 +149,7 @@ build-desktop-linux: build-frontend
 dev-desktop:
 	$(call kill_ports,3000 8080)
 	@echo "Starting Next.js dev (:3000) + Wails Desktop..."
-	@( 	  trap 'kill $$(jobs -p) 2>/dev/null; exit 0' EXIT INT TERM; 	  (cd ui && NEXT_PUBLIC_DEV_MODE=true $(RUN_NPM) exec -- next dev -p 3000) & 	  echo "Next.js 시작 대기 중..."; 	  until curl -sf http://localhost:3000 >/dev/null 2>&1; do sleep 0.5; done; 	  echo "Next.js 준비 완료 — Wails Desktop 시작"; 	  ($(WARM_PAGES) &) ; 	  export PATH="$$HOME/go/bin:/usr/local/go/bin:$(NODE_BIN_DIR):$$PATH" && 	  export EASYPREP_DEV=true && 	  go run -tags dev ./cmd/desktop; 	)
+	@( 	  trap 'kill $$(jobs -p) 2>/dev/null; exit 0' EXIT INT TERM; 	  (cd ui && NEXT_PUBLIC_DEV_MODE=true NEXT_PUBLIC_WS_URL=ws://localhost:8080/ws $(RUN_NPM) exec -- next dev -p 3000) & 	  echo "Next.js 시작 대기 중..."; 	  until curl -sf http://localhost:3000 >/dev/null 2>&1; do sleep 0.5; done; 	  echo "Next.js 준비 완료 — Wails Desktop 시작"; 	  ($(WARM_PAGES) &) ; 	  export PATH="$$HOME/go/bin:/usr/local/go/bin:$(NODE_BIN_DIR):$$PATH" && 	  export EASYPREP_DEV=true && 	  go run -tags dev ./cmd/desktop; 	)
 
 # ── 랜딩 페이지 빌드 ──────────────────────────────────────────────────────────
 build-landing:

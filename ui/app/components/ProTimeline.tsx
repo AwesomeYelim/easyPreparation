@@ -343,7 +343,7 @@ export default function ProTimeline() {
 
             return (
               <div
-                key={item.key || `idx-${i}`}
+                key={item.key || i}
                 className="relative flex flex-col overflow-hidden cursor-pointer group"
                 style={{
                   width: `${widthPct}%`,
