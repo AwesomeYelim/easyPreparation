@@ -30,7 +30,7 @@ description: 화면(ui/)을 고치는 순서. 고치기 전 그림을 남기고,
 4. **검사 밖을 본다** — `SCREENS` 에 없는 것 중 이번 수정이 닿는 곳: Studio 의 다른 탭, 설정·확인 창, 폰 리모컨(`/mobile`), 같은 컴포넌트를 쓰는 다른 화면.
 5. **운영 빌드** — 새 CSS 문법을 처음 썼거나 릴리스 전일 때만.
    - `ui/` 안에서 `next build` 를 돌리지 않는다. 켜 둔 개발 서버와 `.next` 를 같이 써서 개발 화면이 깨진다.
-   - 임시 폴더에 `ui` 를 복사하고 `node_modules` 는 연결(Windows `mklink /J`, 그 밖은 `ln -s`)로 붙인다. 거기서 `NEXT_PUBLIC_API_BASE_URL= NEXT_PUBLIC_WS_URL= npx next build` 뒤 `python3 -m http.server 4173 -d out`.
+   - 임시 폴더에 `ui` 를 복사하고 `node_modules` 는 연결(Windows `mklink /J`, 그 밖은 `ln -s`)로 붙인다. 거기서 `NEXT_PUBLIC_API_BASE_URL= npx next build` 뒤 `python3 -m http.server 4173 -d out`.
    - 1번을 지금 개발 화면으로 다시 뜨고 `UI_URL=http://localhost:4173 npm run test:layout`. 달라진 화면이 없어야 한다.
    - 지울 때는 연결부터 끊는다(Windows `cmd /c rmdir <연결>`). 연결된 채로 지우면 진짜 `node_modules` 가 지워질 수 있다.
 6. **전후 그림을 보낸다** — 사용자는 긴 보고서 대신 그림으로 보기를 원한다.
