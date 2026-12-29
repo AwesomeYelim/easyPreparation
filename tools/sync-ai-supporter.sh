@@ -97,11 +97,14 @@ done
 # ── scripts/ 디렉토리 동기화 ──────────────────────────────────────────────────
 SCRIPTS_SRC="$SUPPORTER/tools/scripts"
 SCRIPTS_DST="$ROOT_DIR/tools/scripts"
+# 여기서 따로 고쳐 쓰는 파일이라 덮어쓰지 않는다
+KEEP_LOCAL=" generate_sheet.py "
 
 if [ -d "$SCRIPTS_SRC" ]; then
   mkdir -p "$SCRIPTS_DST"
   while IFS= read -r -d '' f; do
     rel="${f#$SCRIPTS_SRC/}"
+    [[ "$KEEP_LOCAL" == *" $rel "* ]] && continue
     dst_f="$SCRIPTS_DST/$rel"
     if ! [ -f "$dst_f" ] || ! cmp -s "$f" "$dst_f"; then
       cp "$f" "$dst_f"
