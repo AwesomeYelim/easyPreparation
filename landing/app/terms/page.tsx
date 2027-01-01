@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { Clause, ContactText, Items, LegalPage } from "../components/legal";
 
 export const metadata: Metadata = {
-  title: "이용약관 — easyPreparation",
+  title: "이용약관 — 이지프렙 (easyPreparation)",
 };
 
 export default function TermsPage() {

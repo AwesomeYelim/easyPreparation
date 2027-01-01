@@ -3,7 +3,7 @@ import { BUSINESS } from "../lib/business";
 import { Clause, ContactText, Items, LegalPage } from "../components/legal";
 
 export const metadata: Metadata = {
-  title: "개인정보처리방침 — easyPreparation",
+  title: "개인정보처리방침 — 이지프렙 (easyPreparation)",
 };
 
 export default function PrivacyPage() {

@@ -12,9 +12,9 @@ const noto = Noto_Sans_KR({
 });
 
 export const metadata: Metadata = {
-  title: "easyPreparation — 교회 예배 준비 소프트웨어",
+  title: "이지프렙 (easyPreparation) — 교회 예배 준비 소프트웨어",
   description:
-    "주보 PDF, 찬송 악보, 성경 슬라이드, OBS 송출까지 한 화면에서. 교회 미디어팀을 위한 예배 준비 데스크톱 앱.",
+    "주보 PDF, 찬송 악보, 성경 슬라이드, OBS 송출까지 이지프렙 한 화면에서. 교회 미디어팀을 위한 예배 준비 데스크톱 앱.",
   icons: {
     icon: "/favicon.ico",
     apple: "/apple-touch-icon.png",
@@ -116,7 +116,7 @@ function Footer() {
               height={22}
               className="rounded-md"
             />
-            easyPreparation
+            이지프렙 (easyPreparation)
           </div>
           <p className="leading-relaxed text-dim">
             교회 예배 준비 자동화 데스크톱 앱

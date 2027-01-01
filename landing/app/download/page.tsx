@@ -13,7 +13,7 @@ import {
 } from "../lib/links";
 
 export const metadata: Metadata = {
-  title: "다운로드 — easyPreparation",
+  title: "다운로드 — 이지프렙 (easyPreparation)",
   description:
     "macOS · Windows · Linux. 기본 기능은 전부 무료, 설치 후 자동으로 최신 버전을 유지합니다.",
 };

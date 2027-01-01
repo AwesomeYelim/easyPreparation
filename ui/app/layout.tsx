@@ -8,7 +8,7 @@ import "@/globals.css";
 import type { Viewport, Metadata } from "next";
 
 export const metadata: Metadata = {
-  title: "easyPreparation",
+  title: "이지프렙 (easyPreparation)",
   description: "예배 준비 자동화",
   icons: {
     icon: [

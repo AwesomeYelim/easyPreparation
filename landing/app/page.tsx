@@ -92,7 +92,7 @@ export default function Home() {
               누구나 자신 있게 돌리는 예배
             </h1>
             <p className="max-w-[560px] text-lg leading-[1.7] text-muted">
-              주보 PDF, 찬송 악보, 성경 슬라이드, OBS 송출까지 한 화면에서.
+              주보 PDF, 찬송 악보, 성경 슬라이드, OBS 송출까지 이지프렙 한 화면에서.
               아래 화면은 직접 눌러 볼 수 있습니다.
             </p>
             <div className="flex flex-wrap items-center justify-center gap-3">

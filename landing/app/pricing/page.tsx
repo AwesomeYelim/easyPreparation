@@ -3,7 +3,7 @@ import { Button, Card, CheckList } from "../components/ui";
 import { ISSUES } from "../lib/links";
 
 export const metadata: Metadata = {
-  title: "요금제 — easyPreparation",
+  title: "요금제 — 이지프렙 (easyPreparation)",
   description:
     "주보·악보·성경·예배 화면은 Free로 끝까지. 방송 자동화만 Pro. 카드 등록 없이 시작합니다.",
 };

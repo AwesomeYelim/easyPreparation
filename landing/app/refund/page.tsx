@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { Clause, ContactText, Items, LegalPage } from "../components/legal";
 
 export const metadata: Metadata = {
-  title: "환불 규정 — easyPreparation",
+  title: "환불 규정 — 이지프렙 (easyPreparation)",
 };
 
 export default function RefundPage() {

@@ -257,7 +257,7 @@ func main() {
 
 	desktop.mainWin = desktop.wapp.Window.NewWithOptions(application.WebviewWindowOptions{
 		Name:      "main",
-		Title:     "easyPreparation",
+		Title:     "이지프렙 (easyPreparation)",
 		Width:     mainWinWidth,
 		Height:    900,
 		MinWidth:  mainWinWidth,
