@@ -1,15 +1,8 @@
 import type { Metadata } from "next";
-import { Noto_Sans_KR } from "next/font/google";
+import "./fonts/noto-sans-kr.css";
 import "./globals.css";
 import { BUSINESS_LINES } from "./lib/business";
 import { GITHUB, ISSUES, README, RELEASES, USAGE_GUIDE } from "./lib/links";
-
-const noto = Noto_Sans_KR({
-  subsets: ["latin"],
-  weight: ["400", "500", "700", "800"],
-  display: "swap",
-  variable: "--font-noto",
-});
 
 export const metadata: Metadata = {
   title: "이지프렙 (easyPreparation) — 교회 예배 준비 소프트웨어",
@@ -165,7 +158,7 @@ export default function RootLayout({
   children: React.ReactNode;
 }) {
   return (
-    <html lang="ko" className={noto.variable}>
+    <html lang="ko">
       <body className="bg-bg font-sans text-ink antialiased">
         <Header />
         <main>{children}</main>

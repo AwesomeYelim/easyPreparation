@@ -21,7 +21,8 @@ const config: Config = {
       },
       fontFamily: {
         sans: [
-          "var(--font-noto)",
+          "Noto Sans KR",
+          "Noto Sans KR Fallback",
           "Apple SD Gothic Neo",
           "Malgun Gothic",
           "맑은 고딕",
