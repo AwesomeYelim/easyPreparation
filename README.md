@@ -387,6 +387,8 @@ easyPreparation/
 ├── cmd/
 │   ├── server/              # Go 서버 진입점 (:8080) — app.Initialize() 호출
 │   │   └── main.go
+│   ├── report-intake/       # 문제 신고 접수만 하는 서버 (127.0.0.1:8090)
+│   │   └── main.go
 │   └── desktop/             # Wails v3 Desktop 앱 진입점 — 같은 app.Initialize() 공유
 │       ├── main.go          # Wails 생명주기 + 헬스체크/롤백 다이얼로그 + 창 표시
 │       ├── panel_window.go  # 순서 패널 분리 창 (미리 띄운 숨김 창 · 끌어서 떼기/붙이기 · 위치 기억)
@@ -782,9 +784,9 @@ mux.Handle("/api/schedule", middleware.FeatureGate(license.FeatureAutoScheduler,
 | `release.yml` | `v*` 태그 push | Server 4플랫폼 + Desktop 3플랫폼 빌드 → GitHub Release |
 | `test.yml` | `master` push + Pull Request | 3 OS `go vet`/`go build`/`-race` 스모크 테스트, `integration`(dev 빌드 API 테스트), `fresh-install`(prod 빌드 신규 설치 기동 검증) |
 | `landing.yml` | `landing/` 변경 PR | 랜딩 페이지 빌드 검증 |
-| `deploy.yml` | `master` push | **꺼져 있음** (2026-11-02~). 운영 서버 반영은 아래 방식으로 바뀜 |
+| `deploy.yml` | `master` push | **꺼져 있음** (2026-11-02~) |
 
-**운영 서버 반영**: 서버가 GitHub 정식 릴리스를 직접 받아 갑니다. 서버의 `~/bin/ep-update` 가 월~토 03:00(cron)에 최신 **정식** 릴리스(`releases/latest`, beta 제외)의 `easyPreparation_server_linux_amd64` 를 받아 `bulletin.service` 를 교체합니다. → 서버에 내보내려면 정식 태그(`vX.Y.Z`)를 붙이면 됩니다.
+**서버**: 이지프렙 웹은 서버에서 돌리지 않습니다(2027-01-01~). 서버에는 찬송·교독 그림과 문제 신고 접수(`cmd/report-intake`)만 있고, 정식 태그를 붙여도 서버에는 아무것도 반영되지 않습니다.
 
 **Desktop 빌드**: `scripts/build-desktop.sh` — `wails3` CLI(v3.1.0)는 아이콘·버전 정보·WebView2 설치기 생성만 하고 빌드는 `go build -tags production`(Linux 는 `production,gtk3`). Windows 는 NSIS 설치 파일, macOS 는 .app → dmg.
 
