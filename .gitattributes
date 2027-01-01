@@ -9,3 +9,6 @@
 
 # indexer binaries (.claude/bin) are committed so cloud sessions can build the index
 .claude/bin/indexer* binary
+
+# cmd 는 CRLF 가 아니면 goto 를 못 찾는다
+*.bat text eol=crlf
