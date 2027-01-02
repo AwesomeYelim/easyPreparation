@@ -1,4 +1,4 @@
-"""이지프렙 자동 넘김: 폰 리모컨처럼 이지프렙에 접속해 지금 순서를 보고 움직인다. 찬양 가사가 떠 있으면 노래를 들으며 가사를 넘기고, 말씀이 떠 있으면 설교에서 나온 성경 구절을 띄웠다가 되돌리고, 나머지 순서는 찬송·교독문 쪽을 넘기다가 끝나면 다음 순서로 간다. 셋은 따로 켜고 끈다. "기록만"이면 이지프렙에 아무것도 보내지 않고, 들은 소리와 넘겼을 자리만 적는다."""
+"""이지프렙 자동 넘김: 폰 리모컨처럼 이지프렙에 접속해 지금 순서를 보고 움직인다. 찬양 가사가 떠 있으면 노래를 들으며 가사를 넘기고, 말씀이 떠 있으면 설교에서 나온 성경 구절을 띄웠다가 되돌리고, 나머지 순서는 찬송·교독문 쪽을 넘기다가 끝나면 다음 순서로 간다. 셋은 따로 켜고 끈다. "기록만"이면 이지프렙 화면은 건드리지 않고, 들은 소리와 넘겼을 자리만 적는다."""
 import ctypes, json, os, sys, threading, time, traceback, urllib.request
 import numpy as np
 from ear import Ear, Stream, HOP, RATE
@@ -10,7 +10,7 @@ from turner import Turner, han, lines
 
 class Remote:
     """이지프렙과 주고받는 일은 따로 돈다. 앱이 늦게 답해도 듣기를 막지 않는다."""
-    real = None                                        # 이지프렙이 마지막으로 답한 그대로
+    real = say = None                                  # 이지프렙이 마지막으로 답한 그대로, 순서 패널에 보일 상태 한 줄
     def __init__(self, url, every=.25):
         self.url, self.every, self.state, self.error, self.todo, self.stop = url.rstrip('/'), every, None, '', None, False; self.sent = 0.; self.wake = threading.Event(); threading.Thread(target=self._run, daemon=True).start()
 
@@ -20,15 +20,21 @@ class Remote:
         return d
 
     def _run(self):
-        good = 0.
+        good = said = 0.
         while not self.stop:
             try:
                 if self.todo: f, self.todo = self.todo, None; f(); self.sent = time.monotonic()
                 d = self._ask('/display/status'); self.state = (d['items'] or [], d['idx'], d['subPageIdx'], time.monotonic()); self.error = ''; good = time.monotonic()
+                if self.say and good - said > 2: said = good; self._tell()
             except (OSError, ValueError, KeyError) as e:
                 self.error = str(e)
                 if time.monotonic() - good > 5: self.state = None
             self.wake.wait(self.every); self.wake.clear()
+
+    def _tell(self):
+        """순서 패널에 보일 상태만 알린다. 화면은 움직이지 않고, 이것을 모르는 이지프렙이면 그냥 넘어간다"""
+        try: Remote._ask(self, '/display/auto-status', self.say)
+        except (OSError, ValueError): pass
 
     def _do(self, f): self.todo = f; self.sent = time.monotonic(); self.wake.set()
 
@@ -61,7 +67,7 @@ class Remote:
 
 
 class Watch(Remote):
-    """기록만: 이지프렙에는 묻기만 하고 아무것도 보내지 않는다. 보낸 셈 친 결과는 혼자 들고 있다가, 사람이 화면을 움직이면 버리고 그 자리를 따른다"""
+    """기록만: 이지프렙에는 묻기와 상태 알리기만 하고 화면을 움직이는 것은 보내지 않는다. 보낸 셈 친 결과는 혼자 들고 있다가, 사람이 화면을 움직이면 버리고 그 자리를 따른다"""
     mine = None
 
     def _ask(self, path, body=None):
@@ -150,11 +156,21 @@ class Auto:
         self.deaf = '' if not full or m[:, 0].mean() < .8 or m[:, 1].sum() >= self.FEW else 'loud' if 10 * np.log10(m[:, 2].mean() + 1e-9) > self.LOUD else 'words'
         if self.deaf != was: self.rec.note(now, 'deaf', how=self.deaf)
 
+    def line(self):
+        """순서 패널에 보일 한 줄과, 손봐야 할 일인지"""
+        if self.lost: return '소리가 끊겼어요', True
+        if self.f and self.level < 1e-4: return '소리가 안 들려요', True
+        if self.deaf: return '소리가 너무 커서 찌그러져요' if self.deaf == 'loud' else '노랫말이 안 들려요', True
+        if self.word: return f'설교 듣는 중 · {self.showing}' if self.showing else '설교 듣는 중', False
+        if self.f: return f'가사 {self.f.cur + 1}/{self.f.n}장 듣는 중' if self.f.begun else '첫 소절 기다리는 중', False
+        if self.order.at is None: return '맡은 순서를 기다리는 중', False
+        o = self.order; return f"{o.item.get('title')} {o.sub + 1}쪽 듣는 중" if o.f else f"{o.item.get('title')} 듣는 중", False
+
     def tick(self):
         x = self.sound.read()
         if len(x): self.stream.feed(x); self.rec.sound(x); self.level = float(np.sqrt(np.mean(x ** 2))); self.heard = time.monotonic()
         if self.sound.lost != self.lost: self.lost = self.sound.lost; self.rec.note(self.stream.end / RATE, 'sound lost' if self.lost else 'sound back', why=self.sound.error)
-        self._look(self.stream.end / RATE); t0 = time.perf_counter(); h = self.stream.hear()
+        self._look(self.stream.end / RATE); text, warn = self.line(); self.remote.say = dict(live=not isinstance(self.remote, Watch), text=text, warn=warn); t0 = time.perf_counter(); h = self.stream.hear()
         if not h: return
         self._deaf(h[0], h[2])
         if self.word: self._listen(h[0])

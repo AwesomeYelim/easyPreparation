@@ -1440,6 +1440,54 @@ func DisplayChurchNameHandler(w http.ResponseWriter, r *http.Request) {
 	_ = json.NewEncoder(w).Encode(map[string]interface{}{"ok": true})
 }
 
+// autoStatus — 자동 넘김 프로그램(auto-advance)이 2초마다 보내는 상태 한 줄. 순서 패널에 보여 준다
+type autoStatus struct {
+	Live bool   `json:"live"` // true = 화면을 직접 넘기는 중, false = 기록만
+	Text string `json:"text"`
+	Warn bool   `json:"warn"`
+}
+
+// autoStatusTTL — 프로그램이 꺼지면 이 시간 뒤 상태 줄이 사라진다
+const autoStatusTTL = 10 * time.Second
+
+var (
+	autoStatusMu   sync.Mutex
+	autoStatusLast *autoStatus
+	autoStatusAt   time.Time
+)
+
+// DisplayAutoStatusHandler — POST /display/auto-status
+// 값만 적어 둔다(화면·OBS 로 보내지 않음). 순서 패널은 display/status 폴링으로 읽는다
+func DisplayAutoStatusHandler(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodPost {
+		httpx.Error(w, http.StatusMethodNotAllowed, "Method Not Allowed")
+		return
+	}
+
+	var body autoStatus
+	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+		httpx.Error(w, http.StatusBadRequest, "Invalid JSON")
+		return
+	}
+
+	autoStatusMu.Lock()
+	autoStatusLast, autoStatusAt = &body, time.Now()
+	autoStatusMu.Unlock()
+
+	w.Header().Set("Content-Type", "application/json")
+	_ = json.NewEncoder(w).Encode(map[string]interface{}{"ok": true})
+}
+
+// currentAutoStatus — 방금까지 온 상태. 없거나 오래됐으면 nil
+func currentAutoStatus() *autoStatus {
+	autoStatusMu.Lock()
+	defer autoStatusMu.Unlock()
+	if time.Since(autoStatusAt) > autoStatusTTL {
+		return nil
+	}
+	return autoStatusLast
+}
+
 // DisplayStatusHandler — GET /display/status
 // 현재 상태 반환 (idx, 항목 목록, OBS 상태)
 func DisplayStatusHandler(w http.ResponseWriter, r *http.Request) {
@@ -1484,6 +1532,7 @@ func DisplayStatusHandler(w http.ResponseWriter, r *http.Request) {
 		"stream":         streamStatus,
 		"timerEnabled":   tEnabled,
 		"scheduleActive": schedActive,
+		"auto":           currentAutoStatus(),
 	})
 }
 

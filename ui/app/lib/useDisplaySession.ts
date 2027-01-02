@@ -18,7 +18,7 @@ import { displayItemsState, displayPositionState, displaySubPageState } from "@/
 import { apiClient } from "@/lib/apiClient";
 import { useWS } from "@/components/WebSocketProvider";
 import { usePageVisible } from "@/lib/usePageVisible";
-import { OBSStatus, StreamStatus, WorshipOrderItem } from "@/types";
+import { AutoStatus, OBSStatus, StreamStatus, WorshipOrderItem } from "@/types";
 
 export type ScheduleCountdown = { label: string; minutes: number; seconds: number } | null;
 /** 예배 자동 시작이 건너뛰거나 실패한 이유 (잠깐 보였다 사라짐) */
@@ -50,6 +50,7 @@ export function useDisplaySession({ pollMs = 5000, onOrder, onIdxChange }: Optio
   const [schedCountdown, setSchedCountdown] = useState<ScheduleCountdown>(null);
   const [schedNotice, setSchedNotice] = useState<ScheduleNotice>(null);
   const [loadingMsg, setLoadingMsg] = useState("");
+  const [autoStatus, setAutoStatus] = useState<AutoStatus>(null);
 
   const idxRef = useRef(idx);
   idxRef.current = idx;
@@ -156,6 +157,7 @@ export function useDisplaySession({ pollMs = 5000, onOrder, onIdxChange }: Optio
           if (d.obs) setObsStatus(d.obs);
           if (d.stream && !streamBusyRef.current) setStreamStatus(d.stream);
           if (typeof d.timerEnabled === "boolean") setTimerOn(d.timerEnabled);
+          setAutoStatus(d.auto ?? null);
           if (Array.isArray(d.items) && d.items.length > 0 && !reorderSuppressRef.current) {
             setItems(ensureUniqueKeys(d.items as WorshipOrderItem[]));
             if (typeof d.idx === "number") moveIdx(d.idx);
@@ -256,7 +258,7 @@ export function useDisplaySession({ pollMs = 5000, onOrder, onIdxChange }: Optio
     connected: isOpen,
     pageVisible,
     items, setItems, idx, setIdx, subIdx, setSubIdx, subTotal,
-    timerOn, obsStatus, streamStatus, streamBusy, schedCountdown, schedNotice, loadingMsg,
+    timerOn, obsStatus, streamStatus, streamBusy, schedCountdown, schedNotice, loadingMsg, autoStatus,
     navigate, jump, toggleTimer, setStream, reorder,
   };
 }

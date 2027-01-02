@@ -57,3 +57,10 @@ export async function openScreen(page: Page, url: string) {
   });
   expect(icons, '아이콘 글꼴을 받지 못했다 — 인터넷 연결 확인').toBe(true);
 }
+
+/** 순서 패널에 자동 넘김 상태 줄이 뜨게 한다. 패널은 5초마다 상태를 묻는다 */
+export async function showAutoStatus(page: Page, auto: { live: boolean; text: string; warn: boolean }) {
+  await page.route(/\/display\/status$/, (route) =>
+    route.fulfill({ headers: { 'access-control-allow-origin': '*' }, json: { ...(RESPONSES['/display/status'] as object), auto } }));
+  await expect(page.getByTestId('auto-status')).toContainText(auto.text, { timeout: 15_000 });
+}

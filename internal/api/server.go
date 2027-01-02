@@ -104,6 +104,7 @@ func registerRoutes(mux routeMux, dataChan chan types.DataEnvelope) {
 	mux.Handle("/display/push", middleware.CORS(http.HandlerFunc(handlers.DisplayPushHandler)))
 	mux.Handle("/display/jump", middleware.CORS(http.HandlerFunc(handlers.DisplayJumpHandler)))
 	mux.Handle("/display/status", middleware.CORS(http.HandlerFunc(handlers.DisplayStatusHandler)))
+	mux.Handle("/display/auto-status", middleware.CORS(http.HandlerFunc(handlers.DisplayAutoStatusHandler)))
 	mux.Handle("/display/timer", middleware.CORS(http.HandlerFunc(handlers.DisplayTimerHandler)))
 	mux.Handle("/display/lyrics-order", middleware.CORS(http.HandlerFunc(handlers.DisplayLyricsOrderHandler)))
 	mux.Handle("/display/overlay", middleware.CORS(http.HandlerFunc(handlers.DisplayOverlayHandler)))

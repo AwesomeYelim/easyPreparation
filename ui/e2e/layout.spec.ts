@@ -2,7 +2,7 @@ import { expect, Page, test } from '@playwright/test';
 import fs from 'fs';
 import path from 'path';
 import { findLayoutBreaks, LayoutBreak } from './layoutChecker';
-import { openScreen } from './layoutData';
+import { openScreen, showAutoStatus } from './layoutData';
 
 /*
  * 화면 검사 — 화면마다 창 폭을 바꿔 가며 잘림·가려짐·겹침을 찾고, 고치기 전 그림과 비교한다
@@ -57,6 +57,7 @@ const SCREENS: [string, string, (p: Page) => Promise<unknown>][] = [
   ['찬송가 곡 고름', '/lyrics/', async (p) => { await searchHymn(p); await firstRow(p).click(); await expect(button(p, /Display 전송/)).toBeVisible(); }],
   ['내 찬양 곡 고름', '/lyrics/', async (p) => { await openMySongs(p); await button(p, /시험용 찬양 3/).click(); }],
   ['내 찬양 새 곡', '/lyrics/', async (p) => { await openMySongs(p); await button(p, /새 곡$/).click(); }],
+  ['자동 넘김 상태', '/bulletin/', (p) => showAutoStatus(p, { live: true, text: '소리가 너무 커서 찌그러져요', warn: true })],
 ];
 
 const BEFORE = path.join(__dirname, '.before');

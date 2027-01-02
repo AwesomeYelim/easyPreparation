@@ -31,7 +31,7 @@ export default function ProSequencePanel({ standalone = false }: ProSequencePane
   const session = useDisplaySession({ pollMs: 5000, onOrder: () => setExpandedItems(new Set()) });
   const {
     items, setItems, idx, subIdx: subPageIdx, timerOn: timerEnabled,
-    obsStatus, streamStatus, streamBusy, schedCountdown, schedNotice, loadingMsg, pageVisible,
+    obsStatus, streamStatus, streamBusy, schedCountdown, schedNotice, loadingMsg, autoStatus, pageVisible,
   } = session;
   // 되돌릴 수 없는 조작(항목 삭제·방송 시작/종료)은 한 번 묻는다
   const [confirm, setConfirm] = useState<{ message: string; label: string; run: () => void } | null>(null);
@@ -393,6 +393,17 @@ export default function ProSequencePanel({ standalone = false }: ProSequencePane
           </FeatureGate>
         </div>
       </div>
+
+      {/* ── 자동 넘김 상태: auto-advance 프로그램이 켜져 있을 때만 ── */}
+      {autoStatus && (
+        <div
+          className={`px-3 py-1.5 border-b border-pro-border flex-shrink-0 text-[11px] leading-snug ${autoStatus.warn ? "bg-amber-900/70 text-white" : "text-pro-text-dim"}`}
+          style={{ wordBreak: "keep-all" }}
+          data-testid="auto-status"
+        >
+          <span className="font-semibold">자동 넘김</span> · {autoStatus.live ? "직접 넘김" : "기록만"} · {autoStatus.text}
+        </div>
+      )}
 
       {/* ── Schedule countdown bar ── */}
       {schedCountdown && (

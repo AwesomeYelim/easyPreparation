@@ -234,6 +234,49 @@ func TestSmokeDisplayStatus(t *testing.T) {
 	t.Logf("display status: idx=%.0f, count=%.0f", body["idx"], body["count"])
 }
 
+// 자동 넘김 프로그램이 보낸 상태가 display/status 에 실리고, 더 안 오면 사라진다
+func TestSmokeAutoStatus(t *testing.T) {
+	status := func() interface{} {
+		t.Helper()
+		w := httptest.NewRecorder()
+		DisplayStatusHandler(w, httptest.NewRequest(http.MethodGet, "/display/status", nil))
+		var body map[string]interface{}
+		if err := json.NewDecoder(w.Body).Decode(&body); err != nil {
+			t.Fatalf("JSON decode error: %v", err)
+		}
+		return body["auto"]
+	}
+	send := func(method, body string) int {
+		w := httptest.NewRecorder()
+		DisplayAutoStatusHandler(w, httptest.NewRequest(method, "/display/auto-status", strings.NewReader(body)))
+		return w.Code
+	}
+
+	if got := status(); got != nil {
+		t.Fatalf("아무것도 안 보냈는데 상태가 있음: %v", got)
+	}
+	if code := send(http.MethodGet, ""); code != http.StatusMethodNotAllowed {
+		t.Fatalf("GET 은 405 여야 함: %d", code)
+	}
+	if code := send(http.MethodPost, "{"); code != http.StatusBadRequest {
+		t.Fatalf("깨진 JSON 은 400 이어야 함: %d", code)
+	}
+	if code := send(http.MethodPost, `{"live":false,"text":"찬송 3쪽 듣는 중","warn":true}`); code != http.StatusOK {
+		t.Fatalf("unexpected status: %d", code)
+	}
+	got, _ := status().(map[string]interface{})
+	if got["text"] != "찬송 3쪽 듣는 중" || got["warn"] != true || got["live"] != false {
+		t.Fatalf("보낸 상태와 다름: %v", got)
+	}
+
+	autoStatusMu.Lock()
+	autoStatusAt = autoStatusAt.Add(-2 * autoStatusTTL)
+	autoStatusMu.Unlock()
+	if got := status(); got != nil {
+		t.Fatalf("프로그램이 꺼진 뒤에도 상태가 남음: %v", got)
+	}
+}
+
 // ---------- 통합 테스트 (실제 서버 대상) ----------
 // CI에서 서버 바이너리를 미리 실행해 둔 상태에서 호출됨.
 // 로컬 실행: 별도 터미널에서 서버 시작 후 EASYPREP_INTEGRATION=1 go test -run TestIntegration ./internal/handlers/

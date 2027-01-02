@@ -31,7 +31,7 @@ ProShell (CSS Grid: 48px | seqPanel | 1fr | inspPanel  ×  44px | 1fr | 90px)
 
 ## 화면 검사 (`e2e/layout.spec.ts`)
 
-화면 12개 상태를 창 크기 14가지(Studio 를 닫은 창, 휴대폰 포함)로 띄워 잘림·가려짐·겹침을 찾고, 고치기 전 그림과 비교한다. 화면 파일을 고치기 전에 `/layout-check` 를 열고 그 순서를 따른다.
+화면 13개 상태를 창 크기 14가지(Studio 를 닫은 창, 휴대폰 포함)로 띄워 잘림·가려짐·겹침을 찾고, 고치기 전 그림과 비교한다. 화면 파일을 고치기 전에 `/layout-check` 를 열고 그 순서를 따른다.
 - `npm run test:layout:before`(고치기 전) → 고침 → `npm run test:layout`. 개발 서버(:3000)만 있으면 된다 — Go 서버 응답은 `e2e/layoutData.ts` 의 시험용 자료
 - 화면을 새로 만들면 `e2e/layout.spec.ts` 의 `SCREENS` 에 한 줄 넣는다. 화면이 새 주소를 부르면 `layoutData.ts` 의 `RESPONSES` 에도 넣는다
 

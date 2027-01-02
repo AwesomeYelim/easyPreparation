@@ -105,6 +105,9 @@ export type StreamStatus = {
   bytesSent: number;
 };
 
+/** 자동 넘김 프로그램(auto-advance)의 상태 한 줄. 꺼져 있으면 null */
+export type AutoStatus = { live: boolean; text: string; warn: boolean } | null;
+
 export type DefaultTheme = {
   background: string;
   titleFormat: string;
