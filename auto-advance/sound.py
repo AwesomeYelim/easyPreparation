@@ -1,5 +1,5 @@
 """PC 의 소리 입력(마이크·라인·PC 에서 나는 소리)을 16 kHz 한 줄로 받는다."""
-import queue, time
+import json, os, queue, re, time, winreg
 import numpy as np, pyaudiowpatch as pa, soxr
 from ear import RATE
 
@@ -22,6 +22,22 @@ def speaker():
     try: return p.get_default_wasapi_loopback()['name']
     except (OSError, LookupError): return None
     finally: p.terminate()
+
+
+def obs_mic():
+    """OBS 가 쓰는 마이크의 이름. OBS 의 설정 파일만 읽으므로 OBS 가 꺼져 있어도 된다. 못 찾으면 None"""
+    try:
+        home = os.path.join(os.environ['APPDATA'], 'obs-studio'); ini = next(p for p in (os.path.join(home, n) for n in ('user.ini', 'global.ini')) if os.path.exists(p))          # OBS 31 부터 user.ini
+        now = re.search(r'^SceneCollectionFile=(.+?)(\.json)?\s*$', open(ini, encoding='utf-8-sig').read(), re.M)[1]; d = json.load(open(os.path.join(home, 'basic', 'scenes', now + '.json'), encoding='utf-8'))
+        mic = min((s for s in [v for k, v in d.items() if k.startswith('AuxAudioDevice')] + d['sources'] if s['id'] == 'wasapi_input_capture'), key=lambda s: bool(s.get('muted')))['settings'].get('device_id', 'default')          # 여럿이면 음소거하지 않은 것부터
+        if mic == 'default':
+            p = pa.PyAudio()
+            try: return p.get_device_info_by_index(p.get_host_api_info_by_type(pa.paWASAPI)['defaultInputDevice'])['name']
+            finally: p.terminate()
+        with winreg.OpenKey(winreg.HKEY_LOCAL_MACHINE, r'SOFTWARE\Microsoft\Windows\CurrentVersion\MMDevices\Audio\Capture' + '\\' + mic.split('}.')[-1] + r'\Properties') as k:
+            name = '%s(%s)' % tuple(winreg.QueryValueEx(k, v)[0] for v in ('{a45c254e-df1c-4efd-8020-67d146a850e0},2', '{b3f8fa53-0004-438e-9003-51a46e139bfc},6'))
+        return next(n for n in devices() if n.replace(' ', '') == name.replace(' ', ''))
+    except (OSError, LookupError, ValueError, TypeError, StopIteration): return None
 
 
 class Input:

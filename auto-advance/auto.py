@@ -160,20 +160,21 @@ class Auto:
 def window(ear=None, sound=None):
     import tkinter as tk
     from tkinter import ttk
-    from sound import Input, devices, speaker
+    from sound import Input, devices, obs_mic, speaker
     path = os.path.join(HOME, 'auto.json'); saved = json.load(open(path, encoding='utf-8')) if os.path.exists(path) else {}; names = devices() if sound is None else ['시험용 소리']; S = dict(run=None, stop=False, error=None, ear=ear, thread=None)
     root = tk.Tk(); root.title('이지프렙 자동 넘김'); root.geometry('560x450'); root.minsize(520, 420); font = lambda n, w='normal': ('맑은 고딕', n, w); f = ttk.Frame(root, padding=18); f.pack(fill='both', expand=True)
     def line(label): r = ttk.Frame(f); r.pack(fill='x', pady=4); ttk.Label(r, text=label, font=font(11), width=14).pack(side='left'); return r
     url = ttk.Entry(r := line('이지프렙 주소'), font=font(11)); url.pack(side='left', fill='x', expand=True); url.insert(0, saved.get('url', 'http://127.0.0.1:8080'))
     dev = ttk.Combobox(line('들을 소리'), values=names, state='readonly', font=font(11)); dev.pack(side='left', fill='x', expand=True)
-    if names: dev.current(names.index(saved['sound']) if saved.get('sound') in names else names.index(near) if sound is None and (near := speaker()) in names else 0)
+    mic = obs_mic() if sound is None else None; first = next((n for n in (saved.get('sound'), mic, speaker() if sound is None else None, *names) if n in names), '')          # 사람이 고른 것, 없으면 OBS 와 같은 마이크
+    dev.set(first)
     meter = ttk.Progressbar(line('들리는 크기'), maximum=60); meter.pack(side='left', fill='x', expand=True)
     does = line('자동으로 할 일'); picks = {}
     for k, x in (('songs', '찬양 가사'), ('order', '예배 순서'), ('sermon', '말씀 구절')): picks[k] = tk.BooleanVar(value=saved.get(k, True)); ttk.Checkbutton(does, text=x, variable=picks[k]).pack(side='left', padx=(0, 12))
     how = line('화면'); live = tk.BooleanVar(value=False)                        # 켤 때마다 기록만에서 시작한다
     for k, x in ((False, '기록만'), (True, '직접 넘기기')): ttk.Radiobutton(how, text=x, variable=live, value=k).pack(side='left', padx=(0, 12))
     row = ttk.Frame(f); row.pack(side='bottom', fill='x'); go = ttk.Button(row, text='켜기'); go.pack(side='right', ipadx=14, ipady=6)
-    state = tk.Label(f, font=font(13, 'bold'), anchor='w', justify='left', wraplength=500, text='이지프렙을 켠 뒤 눌러 주세요. 순서는 이지프렙에서 읽어요.'); state.pack(fill='x', pady=(16, 4)); what = tk.Label(f, font=font(12), fg='#555', anchor='nw', justify='left', wraplength=500); what.pack(fill='both', expand=True)
+    state = tk.Label(f, font=font(13, 'bold'), anchor='w', justify='left', wraplength=500, text='이지프렙을 켠 뒤 눌러 주세요. 순서는 이지프렙에서 읽어요.\n' + ('OBS 와 같은 마이크를 골라 두었어요.' if first and first == mic else '' if first and first == saved.get('sound') else 'OBS 의 마이크를 찾지 못했어요. 들을 소리를 확인해 주세요.')); state.pack(fill='x', pady=(16, 4)); what = tk.Label(f, font=font(12), fg='#555', anchor='nw', justify='left', wraplength=500); what.pack(fill='both', expand=True)
 
     def work(address, name, use, live):
         src = rec = rem = None
@@ -194,7 +195,7 @@ def window(ear=None, sound=None):
         address = url.get().strip(); address = address if '://' in address else 'http://' + address; address = address if address.count(':') > 1 else address + ':8080'
         use = [k for k, v in picks.items() if v.get()]
         if not use: state['text'] = '자동으로 할 일을 하나는 골라 주세요.'; return
-        json.dump(dict(url=address, sound=dev.get(), **{k: v.get() for k, v in picks.items()}), open(path, 'w', encoding='utf-8'), ensure_ascii=False); S.update(run=None, stop=False, error=None, thread=threading.Thread(target=work, args=(address, dev.get(), use, live.get()), daemon=True)); S['thread'].start(); go['text'] = '끄기'; url['state'] = 'disabled'; dev['state'] = 'disabled'; [c.configure(state='disabled') for c in does.winfo_children()[1:] + how.winfo_children()[1:]]
+        json.dump(dict(url=address, sound=dev.get() if dev.get() != first else saved.get('sound'), **{k: v.get() for k, v in picks.items()}), open(path, 'w', encoding='utf-8'), ensure_ascii=False); S.update(run=None, stop=False, error=None, thread=threading.Thread(target=work, args=(address, dev.get(), use, live.get()), daemon=True)); S['thread'].start(); go['text'] = '끄기'; url['state'] = 'disabled'; dev['state'] = 'disabled'; [c.configure(state='disabled') for c in does.winfo_children()[1:] + how.winfo_children()[1:]]
 
     def finish():
         S['stop'] = True; S['thread'].join(10); a = S['run']; S['thread'] = None; go['text'] = '켜기'; url['state'] = 'normal'; dev['state'] = 'readonly'; meter['value'] = 0; [c.configure(state='normal') for c in does.winfo_children()[1:] + how.winfo_children()[1:]]; state['text'] = S['error'] or '껐어요. 이지프렙은 평소대로 손으로 넘기면 돼요.'
