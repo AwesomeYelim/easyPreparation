@@ -1,11 +1,11 @@
 """이지프렙 자동 넘김: 폰 리모컨처럼 이지프렙에 접속해 지금 순서를 보고 움직인다. 찬양 가사가 떠 있으면 노래를 들으며 가사를 넘기고, 말씀이 떠 있으면 설교에서 나온 성경 구절을 띄웠다가 되돌리고, 나머지 순서는 찬송·교독문 쪽을 넘기다가 끝나면 다음 순서로 간다. 셋은 따로 켜고 끈다. "기록만"이면 이지프렙에 아무것도 보내지 않고, 들은 소리와 넘겼을 자리만 적는다."""
 import ctypes, json, os, sys, threading, time, traceback, urllib.request
 import numpy as np
-from ear import Ear, Stream, RATE
-from order import Order
+from ear import Ear, Stream, HOP, RATE
+from order import NAME, Order
 from record import HOME, Record
 from sermon import Bible, Sermon
-from turner import Turner, lines
+from turner import Turner, han, lines
 
 
 class Remote:
@@ -91,8 +91,9 @@ def praise(items, idx):
 class Auto:
     """tick() 을 되풀이해 부른다. 이지프렙에서 사람이 넘기면(PC·폰 모두) 그 자리를 따르고, 몇 초 쉰 뒤 거기서부터 다시 듣는다."""
     REST, STAY = 3., 25.                              # 사람이 넘긴 뒤 쉬는 초, 구절을 띄워 두는 초
+    LONG, FEW, LOUD = 60., 15, -12.                   # 노래 1분에 들린 글자가 이보다 적으면 못 듣는 것(지난 예배는 보통 50~118자, 찌그러진 두 번은 0자), 그때 이보다 크면(dB) 찌그러진 것
     def __init__(self, ear, sound, remote, record, use=('songs', 'order', 'sermon')):
-        self.sound, self.remote, self.rec = sound, remote, record; self.stream = Stream(ear); self.f = None; self.texts = []; self.places = []; self.level = 0.; self.heard = time.monotonic(); self.turned = self.person = 0; self.off = 0; self.looked = 0.; self.bible = Bible(); self.word = None; self.until = None; self.verses = 0; self.showing = ''; self.use = use; self.order = Order(); self.shape = None; self.sending = False; self.moved = self.away = 0; self.shown = self.listed = None; self.lost = False
+        self.sound, self.remote, self.rec = sound, remote, record; self.stream = Stream(ear); self.f = None; self.texts = []; self.places = []; self.level = 0.; self.heard = time.monotonic(); self.turned = self.person = 0; self.off = 0; self.looked = 0.; self.bible = Bible(); self.word = None; self.until = None; self.verses = 0; self.showing = ''; self.use = use; self.order = Order(); self.shape = None; self.sending = False; self.moved = self.away = 0; self.shown = self.listed = None; self.lost = False; self.minute = []; self.deaf = ''
 
     def _real(self, t):
         """화면에 실제로 떠 있던 자리와 순서를 적는다. 이것과 소리만 있으면 나중에 같은 예배를 다시 돌려 볼 수 있다"""
@@ -141,12 +142,21 @@ class Auto:
         if i is not None: self.remote.verse(self.bible.obj(i)); self.until = now + self.STAY; self.verses += 1; self.showing = self.bible.ref(i); self.rec.note(now, 'verse', ref=self.showing)
         elif self.until and now > self.until: self.until = None; self.showing = ''; self.remote.back(); self.rec.note(now, 'back')
 
+    def _deaf(self, now, talk):
+        """노래가 떠 있고 소리도 나는데 노랫말이 안 들리나: '' | 'words' | 'loud'"""
+        if not (self.f or self.order.at is not None and self.order.kind == 'hymn'): self.minute = []
+        elif self.stream.said: self.minute = (self.minute + [(talk < -1., len(han(''.join(NAME[int(l)] for l, k in zip(self.stream.said[1], np.append(-1, self.stream.said[1])) if l != k))), float(np.mean(self.stream.buf ** 2)))])[-round(self.LONG / HOP):]
+        full = len(self.minute) == round(self.LONG / HOP); m = np.array(self.minute, float) if full else None; was = self.deaf
+        self.deaf = '' if not full or m[:, 0].mean() < .8 or m[:, 1].sum() >= self.FEW else 'loud' if 10 * np.log10(m[:, 2].mean() + 1e-9) > self.LOUD else 'words'
+        if self.deaf != was: self.rec.note(now, 'deaf', how=self.deaf)
+
     def tick(self):
         x = self.sound.read()
         if len(x): self.stream.feed(x); self.rec.sound(x); self.level = float(np.sqrt(np.mean(x ** 2))); self.heard = time.monotonic()
         if self.sound.lost != self.lost: self.lost = self.sound.lost; self.rec.note(self.stream.end / RATE, 'sound lost' if self.lost else 'sound back', why=self.sound.error)
         self._look(self.stream.end / RATE); t0 = time.perf_counter(); h = self.stream.hear()
         if not h: return
+        self._deaf(h[0], h[2])
         if self.word: self._listen(h[0])
         if 'order' in self.use and self.order.at is not None and self.stream.said:
             r = self.order.hear(h[0], *self.stream.said, *h[1:])
@@ -208,6 +218,7 @@ def window(ear=None, sound=None):
             elif not a: state['text'] = '준비하는 중…'; what['text'] = ''
             elif not a.remote.state: state['text'] = '이지프렙에 연결하지 못했어요. 이지프렙이 켜져 있는지, 주소가 맞는지 확인해 주세요.' if a.remote.error else '이지프렙에 연결하는 중…'; what['text'] = ''
             elif a.lost or time.monotonic() - a.heard > 3: state['text'] = '소리가 끊겼어요. 다시 잇는 중이에요.'; what['text'] = '계속 이러면 들을 소리를 바꿔 주세요.'
+            elif a.deaf: state['text'] = '소리가 너무 커서 찌그러져요.' if a.deaf == 'loud' else '소리는 나는데 노랫말이 안 들려요.'; what['text'] = '이대로는 노래를 따라가지 못해요. 믹서나 마이크의 소리를 줄여 주세요.' if a.deaf == 'loud' else '노래를 부르는 중이라면 마이크와 믹서를 확인해 주세요.'
             elif a.word: state['text'] = '설교를 들으며 성경 구절을 찾는 중'; what['text'] = f'찾은 구절  {a.showing}' if a.showing else f'지금까지 {a.verses}번 찾았어요.'
             elif not a.f and a.order.at is not None: o = a.order; state['text'] = f"{o.item.get('title')} 순서를 듣는 중"; what['text'] = (f'{o.sub + 1}쪽이에요. ' if o.f else '') + ('끝나면 다음 순서로 넘어가요.' if live.get() and o.next is not None and o.then != 'end' else '')
             elif not a.f: state['text'] = '연결됐어요. 맡은 순서가 되면 움직여요.'; what['text'] = ''
